@@ -7,7 +7,7 @@
   "main": "boot.cjs",
   "patchVersion": "0.3.8.020",
   "author": "PLANA ALIVE",
-  "license": "UNLICENSED",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "scripts": {
     "prepare-ui": "node scripts/prepare.cjs",
     "start": "npm run prepare-ui && electron .",

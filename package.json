@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "PLANA ALIVE Windows and Android client source",
-  "license": "UNLICENSED",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "scripts": {
     "setup": "npm --prefix desktop ci",
     "prepare-ui": "npm --prefix desktop run prepare-ui",
