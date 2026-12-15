@@ -1,0 +1,22 @@
+.app-shell dialog.feature-modal.reminder-confirm {
+  width: min(354px, calc(100vw - 36px));
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.reminder-confirm::backdrop { background: #090b1299; }
+html[data-theme=light] .reminder-confirm::backdrop { background: #34263c59; }
+.app-shell .reminder-confirm h2 { display:flex; align-items:center; gap:8px; margin:0 0 16px; }
+.app-shell .reminder-confirm h2 svg { color:var(--accent); }
+.app-shell .reminder-confirm strong { font-size:14px; }
+.app-shell .reminder-confirm p { margin:4px 0 6px; font-variant-numeric:tabular-nums; }
+.app-shell .reminder-confirm small { display:block; font-size:11px; line-height:1.65; color:var(--weak); }
+.app-shell .reminder-confirm .feature-actions { margin-top:14px; padding-top:12px; }
+
+.reminder-card h2,.reminder-actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.reminder-form{display:grid;gap:12px;padding:14px 0}
+.reminder-form label:not(.setting-row){display:grid;gap:6px;min-width:0}
+.reminder-form input:not(.switch),.reminder-form textarea{min-width:0;width:100%;box-sizing:border-box;color:inherit}
+.reminder-form input[type=datetime-local]{color-scheme:dark}
+:root[data-theme=light] .reminder-form input[type=datetime-local]{color-scheme:light}
+.reminder-form textarea{resize:vertical}
+.reminder-row strong{overflow-wrap:anywhere}

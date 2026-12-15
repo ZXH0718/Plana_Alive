@@ -9,17 +9,22 @@ import {DeveloperPanel} from './DeveloperPanel';
 import {enableTrace,traceEvent} from './developer-trace';
 import {recordEvidence} from './feedback-evidence';
 import {exportDiagnostics} from './diagnostics';
-import {useEffect,useId,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
-import {MessageCircle,SlidersHorizontal,Sparkles,Volume2,Cloud,MessageSquareHeart,PanelLeft,ArrowUp,Square,RotateCcw,Minus,X,ArrowUpRight,ChevronRight,Monitor,Move,Layers,Check,Eye,EyeOff,Download,AudioLines,Sun,Info,LoaderCircle} from 'lucide-react';
+import {useCallback,useEffect,useId,useLayoutEffect,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
+import {Bell,MessageCircle,SlidersHorizontal,Sparkles,Volume2,Cloud,MessageSquareHeart,PanelLeft,ArrowUp,ArrowDown,Square,RotateCcw,Minus,X,ArrowUpRight,ChevronRight,Monitor,Move,Layers,Check,Eye,EyeOff,Download,AudioLines,Sun,Info,LoaderCircle} from 'lucide-react';
 import {defaultSettings,initialize,saveSettings,importSettings,showCharacter,native,getCurrentWindow,on,request,emit,quitApp,type Settings} from './native';
 import {FeatureSettings,ProviderForm} from './FeatureSettings';
 import {createAutomaticUpdater,smallPatchAvailable,formatBytes} from './auto-update';
 import {checkReleases,showPanel,installUpdate} from './native';
-import {ChatEngine} from './engine';
+import {ChatEngine,reminderConfirmSeconds,type ReminderProposal} from './engine';
+import {ReminderSettings} from './ReminderSettings';
+import {reminderLine,type Reminder} from './reminders';
+import './reminder-confirm.css';
+import {MessageAuthor} from './MessageAuthor';
 import {UpdateDialog} from './UpdateDialog';
 
 const sections=[
   {id:'chat',label:'与普拉娜对话',icon:MessageCircle,group:'陪伴 · COMPANION'},
+  {id:'reminders',label:'定时任务',icon:Bell,group:''},
   {id:'character',label:'桌面与角色',icon:Sparkles,group:''},
   {id:'appearance',label:'外观与感受',icon:SlidersHorizontal,group:'设置 · CONFIGURATION'},
   {id:'agent',label:'感知与主动陪伴',icon:Eye,group:''},
@@ -30,7 +35,7 @@ const sections=[
   {id:'developer',label:'开发者模式',icon:SlidersHorizontal,group:''},
   {id:'feedback',label:'反馈与建议',icon:MessageSquareHeart,group:''}
 ];
-const titles:Record<string,[string,string]>={agent:['陪伴，也有自己的思绪。','看见当下，在合适的时候自然开口。'],live:['与直播间，一起聊天。','接住每一条被选中的弹幕。'],system:['准备好，下一次相见。','启动、快捷操作、公告与版本。'],chat:['今天，想聊些什么？','把琐碎的日常，也说给我听吧。'],character:['留一点空间，给陪伴。','让普拉娜以舒服的大小，停留在你的桌面。'],appearance:['刚刚好的，轻盈。','通透的色彩、柔和的边缘，以及顺手的每一次点击。'],voice:['听见，也看见。','让每一句回应都有合适的声音与停留时间。'],connection:['让回应，始终在线。','查看真实连接状态，并管理本机设置。'],developer:['看清，每一步工作。','查看完整工作链，并调整高级生成参数。'],feedback:['一起，让她变得更好。','想要的功能、遇到的问题，都可以在这里告诉我们。']};
+const titles:Record<string,[string,string]>={reminders:['把时间交给普拉娜。','到点提醒，不同的事用不同的话。'],agent:['陪伴，也有自己的思绪。','看见当下，在合适的时候自然开口。'],live:['与直播间，一起聊天。','接住每一条被选中的弹幕。'],system:['准备好，下一次相见。','启动、快捷操作、公告与版本。'],chat:['今天，想聊些什么？','把琐碎的日常，也说给我听吧。'],character:['留一点空间，给陪伴。','让普拉娜以舒服的大小，停留在你的桌面。'],appearance:['刚刚好的，轻盈。','通透的色彩、柔和的边缘，以及顺手的每一次点击。'],voice:['听见，也看见。','让每一句回应都有合适的声音与停留时间。'],connection:['让回应，始终在线。','查看真实连接状态，并管理本机设置。'],developer:['看清，每一步工作。','查看完整工作链，并调整高级生成参数。'],feedback:['一起，让她变得更好。','想要的功能、遇到的问题，都可以在这里告诉我们。']};
 function Card({title,description,children,className=''}:{title:string;description?:string;children:ReactNode;className?:string}){return <section className={`card ${className}`}><div className="card-heading"><h2>{title}</h2>{description&&<details className="card-help"><summary aria-label={`${title}说明`}>说明</summary><p>{description}</p></details>}</div>{children}</section>;}
 function Toggle({title,description,value,onChange,disabled=false}:{title:string;description?:string;value:boolean;onChange:(value:boolean)=>void;disabled?:boolean}){return <label className="setting-row"><span title={description}><strong>{title}</strong>{description&&<small>{description}</small>}</span><input className="switch" type="checkbox" role="switch" aria-description={description} checked={value} disabled={disabled} onChange={e=>onChange(e.target.checked)}/></label>;}
 function Range({label,value,min,max,step=1,suffix='',onCommit}:{label:string;value:number;min:number;max:number;step?:number;suffix?:string;onCommit:(value:number)=>void}){
@@ -43,6 +48,29 @@ function Range({label,value,min,max,step=1,suffix='',onCommit}:{label:string;val
   };
   const commitNumber=()=>{const parsed=Number(numberText);if(numberText.trim()===''||!Number.isFinite(parsed)){setNumberText(String(draft));return;}commit(parsed);};
   return <div className="range-field"><div className="range-heading"><label htmlFor={id}>{label}</label><div className="range-value"><input type="number" aria-label={`${label}数值`} min={min} max={max} step={step} value={numberText} onChange={e=>setNumberText(e.target.value)} onBlur={commitNumber} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();if(e.key==='Escape'){e.preventDefault();setNumberText(String(draft));}}}/>{suffix&&<span>{suffix.trim()}</span>}</div></div><input style={{'--range-fill':`${(draft-min)/(max-min)*100}%`} as React.CSSProperties} id={id} type="range" min={min} max={max} step={step} value={draft} onChange={e=>{const next=Number(e.target.value);setDraft(next);setNumberText(String(next));}} onPointerUp={()=>commit(draft)} onKeyUp={e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(e.key))commit(draft);}} onBlur={()=>commit(draft)}/><div className="range-ends"><span>{min}{suffix}</span><span>{max}{suffix}</span></div></div>;
+}
+function ConfirmTask({proposal,busy}:{proposal:ReminderProposal;busy:boolean}){
+  const ref=useRef<HTMLDialogElement>(null);
+  useLayoutEffect(()=>{
+    const dialog=ref.current!;
+    dialog.showModal();
+    dialog.querySelector('button')?.focus();
+    return()=>dialog.close();
+  },[proposal]);
+  return <dialog ref={ref} className="feature-modal reminder-confirm" aria-labelledby="reminder-question" aria-describedby="reminder-details"
+    onCancel={e=>{e.preventDefault();void proposal.resolve(false);}}>
+    <h2 id="reminder-question"><Bell size={17}/>是否设置定时任务？</h2>
+    <div id="reminder-details">
+      <strong>{proposal.title}</strong>
+      <p><time dateTime={proposal.when}>{proposal.when.replace('T',' ')}</time> · {proposal.daily?'每天':'仅一次'}</p>
+      <small>请在 {reminderConfirmSeconds} 秒内且在任务到点前确认，否则自动取消。</small>
+      <small>按电脑本地时间，到点每 30 秒提醒一次。回复消息或满 5 分钟后停止。到点时会向自定义文字模型发送任务摘要和时间。{proposal.voice?'台词会交给已配置的语音服务播报。':'本次仅显示文字。'}</small>
+    </div>
+    <div className="feature-actions">
+      <button type="button" className="button" onClick={()=>void proposal.resolve(false)}>取消</button>
+      <button type="button" className="button primary" disabled={busy} onClick={()=>void proposal.resolve(true)}>确认设置</button>
+    </div>
+  </dialog>;
 }
 export function App(){
   const [startupVisible,setStartupVisible]=useState(()=>readPanelTheme().startupAnimation);
@@ -58,7 +86,7 @@ export function App(){
   const [updateOpen,setUpdateOpen]=useState(false);const promptedUpdate=useRef('');
   const feedbackInbox=useFeedbackInbox(initialized&&!startupVisible);
   useEffect(()=>{enableTrace(settings.developerMode);},[settings.developerMode]);
-  const messagesEnd=useRef<HTMLDivElement>(null);const noticeTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  const conversationArea=useRef<HTMLDivElement>(null);const conversationMessages=useRef<HTMLDivElement>(null);const followLatest=useRef(true);const [showLatest,setShowLatest]=useState(false);const noticeTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   function notify(message:string){setNotice(message);clearTimeout(noticeTimer.current);noticeTimer.current=setTimeout(()=>setNotice(''),5000);}
   useEffect(()=>{
     let alive=true;let off:(()=>void)|undefined;
@@ -70,7 +98,7 @@ export function App(){
     if(!native)return;
     let alive=true;const subscriptions:Array<()=>void>=[];
     const register=<T,>(name:string,handler:(value:T)=>void)=>{void on<T>(name,handler).then(fn=>{if(alive)subscriptions.push(fn);else fn();});};
-    const broadcast=()=>{const {ready,busy,status,error}=engine.read();void emit('character-chat-status',{ready,busy,status,error}).catch(()=>{});};
+    const broadcast=()=>{const {ready,busy,reminding,status,error,reminderProposal}=engine.read();void emit('character-chat-status',{ready:ready||engine.reminderActive,busy:!!reminderProposal||busy&&!reminding,status,error}).catch(()=>{});};
     register<boolean>('session-consent-changed',value=>engine.sessionConsentChanged(value));
     register<string>('panel-navigate',value=>{if(value==='character')setPage('character');});
     register<{requestId:string;stage:string;data:unknown}>('feedback-wire',value=>recordEvidence(value.stage,{requestId:value.requestId,data:value.data}));
@@ -80,7 +108,7 @@ export function App(){
     register<boolean>('character-visibility',setShown);
     register('character-status-request',broadcast);
     register<{id:string;text:string}>('character-chat-send',message=>{
-      const current=engine.read();const error=!current.ready?'正在连接，请稍后再试':current.busy?'正在回复，请稍后再发送':'';
+      const current=engine.read();const error=engine.canSend(message.text)?'':current.reminderProposal?'请先确认或取消定时任务':current.busy?'正在回复，请稍后再发送':'正在连接，请稍后再试';
       if(!error)void engine.send(message.text);
       void emit('character-chat-receipt',{id:message.id,accepted:!error,error}).catch(()=>{});
     });
@@ -95,7 +123,7 @@ export function App(){
   useEffect(()=>{
     if(!native||!initialized||startupVisible)return;
     const updater=createAutomaticUpdater({
-      read:()=>({enabled:engine.settings.autoUpdatePatches,release:engine.read().release,busy:engine.read().busy,typing:engine.services.typing,live:!!engine.services.liveStatus.enabled,approval:!!engine.read().approval}),
+      read:()=>({enabled:engine.settings.autoUpdatePatches,release:engine.read().release,busy:engine.read().busy,typing:engine.services.typing,live:!!engine.services.liveStatus.enabled,approval:!!engine.read().approval||!!engine.read().reminderProposal}),
       install:version=>installUpdate(version,'auto'),
       started:()=>engine.update({busy:true,updating:true,updateStatus:'正在自动安装小补丁…'}),
       failed:()=>{engine.diagnostic('automatic_patch_failed',{});},
@@ -106,14 +134,57 @@ export function App(){
     const off=engine.subscribe(()=>void updater.tick());const timer=setInterval(()=>void updater.tick(),10000);void updater.tick();
     return()=>{alive=false;updater.stop();off();offProgress?.();clearInterval(timer);};
   },[engine,initialized,startupVisible]);
-  useEffect(()=>{engine.services.typing=Boolean(text.trim());if(text.trim())engine.services.touch();},[text,engine]);
-  useEffect(()=>{messagesEnd.current?.scrollIntoView({behavior:settings.transitionsEnabled?'smooth':'instant'});},[snapshot.messages,settings.transitionsEnabled]);
+  async function previewReminder(r:Reminder){
+    const written=!r.custom.trim()?r.meaning?.fallback:undefined;
+    const {caption,voice}=written?{caption:written.reply,voice:written.speech}:reminderLine(r);
+    const shown=()=>{if(!engine.services.characterVisible||!engine.settings.subtitlesEnabled)notify(caption);};
+    try{await engine.remind(caption,voice,shown);}
+    catch{notify('试听失败，请检查语音服务。');}
+  }
+  useEffect(()=>{
+    if(!native||!initialized||initializationError)return;
+    const run=()=>engine.tickReminders(caption=>{
+      if(!engine.services.characterVisible||!engine.settings.subtitlesEnabled)notify(caption);
+    });
+    run();const timer=window.setInterval(run,1000);
+    window.addEventListener('focus',run);
+    return()=>{clearInterval(timer);window.removeEventListener('focus',run);};
+  },[engine,initialized,initializationError]);
+  useEffect(()=>{engine.services.typing=Boolean(text.trim()||snapshot.reminderProposal);if(text.trim())engine.services.touch();},[text,engine,snapshot.reminderProposal]);
+  const updateConversationScroll=useCallback((log:HTMLDivElement)=>{
+    const distance=log.scrollHeight-log.clientHeight-log.scrollTop;
+    followLatest.current=distance<=32;
+    setShowLatest(distance>4);
+  },[]);
+  function jumpToLatest(){
+    const log=conversationArea.current;
+    if(!log)return;
+    log.scrollTop=log.scrollHeight;
+    log.focus({preventScroll:true});
+    updateConversationScroll(log);
+  }
+  useLayoutEffect(()=>{
+    const log=conversationArea.current;
+    // Returning to chat remounts the log even when the messages have not changed.
+    if(!log){followLatest.current=true;setShowLatest(false);return;}
+    if(followLatest.current||!snapshot.messages.length)log.scrollTop=log.scrollHeight;
+    updateConversationScroll(log);
+  },[page,snapshot.messages,updateConversationScroll]);
+  const hasMessages=snapshot.messages.length>0;
+  useLayoutEffect(()=>{
+    const log=conversationArea.current;
+    if(!log||!hasMessages)return;
+    const observer=new ResizeObserver(()=>updateConversationScroll(log));
+    observer.observe(log);
+    if(conversationMessages.current)observer.observe(conversationMessages.current);
+    return()=>observer.disconnect();
+  },[page,hasMessages,updateConversationScroll]);
   async function update(patch:Partial<Settings>){
     if(!native){const next={...settings,...patch};setSettings(next);engine.settings=next;notify('这是界面预览；原生客户端会自动保存设置。');return;}
     setSaving(true);try{const next=await saveSettings(patch);setSettings(next);engine.settings=next;notify('已保存');}catch(e){if(patch.liveUserRules)throw e;notify(String(e));}finally{setSaving(false);}
   }
   async function toggleCharacter(){try{await showCharacter(!shown);setShown(!shown);}catch(e){notify(String(e));}}
-  function send(){if(!text.trim()||snapshot.busy||!snapshot.ready)return;const value=text;setText('');void engine.send(value);}
+  function send(){if(!native||!engine.canSend(text))return;const value=text;setText('');void engine.send(value);}
   const toggle=(key:keyof Settings,title:string,description?:string)=><Toggle title={title} description={description} value={Boolean(settings[key])} disabled={saving} onChange={value=>void update({[key]:value})}/>;
   const saveNotice=saving?'正在保存…':'设置自动保存在本机';
   return <><div inert={startupVisible} aria-hidden={startupVisible||undefined} className={`app-shell ${native?'native':'web-preview'} ${settings.transitionsEnabled?'':'reduce-motion'}`} style={{'--glass-opacity':settings.panelOpacity,'--accent':themeColor(panelTheme),'--accent-alpha':panelTheme.alpha,'--ui-scale':panelTheme.scale} as React.CSSProperties}>
@@ -131,12 +202,13 @@ export function App(){
         <div className="page-heading"><div><span className="eyebrow">{page==='chat'?'COMPANION / CHAT':'WORKSPACE / SETTINGS'}</span><h1>{sections.find(section=>section.id===page)?.label}</h1><p>{titles[page][1]}</p></div>{page==='chat'?<div className="connection-pill"><i className={snapshot.ready?'online-dot':'offline-dot'}/>{snapshot.ready?'云端已连接':native?'连接中':'浏览器预览'}</div>:<span className="save-caption"><Check size={13}/>{saveNotice}</span>}</div>
         {!native&&<div className="preview-notice"><Info size={15}/>当前是界面预览。聊天、桌面角色和设置保存由原生客户端提供。</div>}
         {page==='chat'&&<>
-          <div className="conversation-area" role="log" aria-live="polite">
-            {!snapshot.messages.length?<div className="welcome-scene"><div className="halo-orbit"><div className="halo-ring"/><Sparkles size={35} strokeWidth={1}/></div><span className="tiny-label">PLANA IS HERE</span><h2>老师，我在这里。</h2><p>不必想好开场白，想到什么就说什么。</p><div className="suggestion-chips">{['陪我聊聊今天的事','有些累，想休息一下','你现在在想什么？'].map(value=><button key={value} onClick={()=>setText(value)}>{value}<ArrowUpRight size={13}/></button>)}</div></div>:<div className="messages">{snapshot.messages.map(message=><article key={message.id} className={`message ${message.role}`}><span className="message-author">{message.role==='assistant'?'✧ 普拉娜':'老师'}</span><p>{message.text}</p></article>)}<div ref={messagesEnd}/></div>}
-          </div>
-          <div className="composer-wrap">{settings.agentEnabled&&settings.visionEnabled&&snapshot.visionStatus&&<p className="feature-status" role="status">{snapshot.visionStatus}</p>}{snapshot.error&&<div className="error-banner" role="alert">{snapshot.error}<button onClick={()=>void engine.start()}><RotateCcw size={13}/>重新连接</button><button onClick={()=>setPage('feedback')}><Download size={13}/>诊断日志</button></div>}<div className="composer"><textarea disabled={snapshot.updating} aria-label="给普拉娜的消息" value={text} maxLength={2000} placeholder="老师，想和我说些什么？" rows={2} onChange={e=>{setText(e.target.value);engine.services.touch();}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send();}}}/><div className="composer-toolbar"><TacticalSelect aria-label="对话模式" value={mode} disabled={snapshot.busy} onChange={e=>{setMode(e.target.value);engine.mode=e.target.value;}}><option value="chat">角色对话</option><option value="voice">台词语音</option><option value="subtitle">仅显示字幕</option></TacticalSelect><button className={`voice-button ${settings.chatVoice?'enabled':''}`} aria-pressed={settings.chatVoice} onClick={()=>void update({chatVoice:!settings.chatVoice})}><AudioLines size={16}/>{settings.chatVoice?'语音回应':'仅文字'}</button><div className="composer-actions">{snapshot.messages.length>0&&<button className="icon-button" title="清空对话" aria-label="清空对话" disabled={snapshot.busy} onClick={()=>engine.clear()}><RotateCcw size={15}/></button>}{snapshot.updating?<span role="status">安装更新中…</span>:snapshot.busy?<button className="send-button stop-button" aria-label="停止回复" onClick={()=>void engine.stopAndReset()}><Square size={15}/><span>停止</span></button>:<button className="send-button" aria-label="发送消息" disabled={!text.trim()||!snapshot.ready} onClick={send}><ArrowUp size={18}/><span>发送</span></button>}</div></div></div><div className="composer-caption"><span>{snapshot.busy&&<LoaderCircle size={11} className="spin"/>}{native?(snapshot.updateStatus||snapshot.status):'启动原生客户端后，即可与普拉娜交谈'}</span><span>Enter 发送 · Shift + Enter 换行</span></div></div>
+          <div className="conversation-wrap"><div ref={conversationArea} className="conversation-area" role="log" aria-live="polite" tabIndex={-1} onScroll={event=>updateConversationScroll(event.currentTarget)}>
+            {!snapshot.messages.length?<div className="welcome-scene"><div className="halo-orbit"><div className="halo-ring"/><Sparkles size={35} strokeWidth={1}/></div><span className="tiny-label">PLANA IS HERE</span><h2>老师，我在这里。</h2><p>不必想好开场白，想到什么就说什么。</p><div className="suggestion-chips">{['陪我聊聊今天的事','有些累，想休息一下','你现在在想什么？'].map(value=><button key={value} onClick={()=>setText(value)}>{value}<ArrowUpRight size={13}/></button>)}</div></div>:<div ref={conversationMessages} className="messages">{snapshot.messages.map(message=><article key={message.id} className={`message ${message.role}`}><MessageAuthor role={message.role} at={message.at} kind={message.kind}/><p>{message.text}</p></article>)}</div>}
+          </div>{showLatest&&snapshot.messages.length>0&&<button type="button" className="chat-jump-latest" title="跳到最新消息" aria-label="跳到最新消息" onClick={jumpToLatest}><ArrowDown size={17} aria-hidden="true"/></button>}</div>
+          <div className="composer-wrap">{settings.agentEnabled&&settings.visionEnabled&&snapshot.visionStatus&&<p className="feature-status" role="status">{snapshot.visionStatus}</p>}{snapshot.error&&<div className="error-banner" role="alert">{snapshot.error}<button onClick={()=>void engine.start()}><RotateCcw size={13}/>重新连接</button><button onClick={()=>setPage('feedback')}><Download size={13}/>诊断日志</button></div>}<div className="composer"><textarea disabled={snapshot.updating} aria-label="给普拉娜的消息" value={text} maxLength={2000} placeholder="老师，想和我说些什么？" rows={2} onChange={e=>{setText(e.target.value);engine.services.touch();}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send();}}}/><div className="composer-toolbar"><TacticalSelect aria-label="对话模式" value={mode} disabled={snapshot.busy} onChange={e=>{setMode(e.target.value);engine.mode=e.target.value;}}><option value="chat">角色对话</option><option value="voice">台词语音</option><option value="subtitle">仅显示字幕</option></TacticalSelect><button className={`voice-button ${settings.chatVoice?'enabled':''}`} aria-pressed={settings.chatVoice} onClick={()=>void update({chatVoice:!settings.chatVoice})}><AudioLines size={16}/>{settings.chatVoice?'语音回应':'仅文字'}</button><div className="composer-actions">{snapshot.messages.length>0&&<button className="icon-button" title="清空对话及提醒记录（保留定时任务）" aria-label="清空对话" disabled={snapshot.busy} onClick={()=>engine.clear()}><RotateCcw size={15}/></button>}{snapshot.updating?<span role="status">安装更新中…</span>:snapshot.busy&&!snapshot.reminding?<button className="send-button stop-button" aria-label="停止回复" onClick={()=>void engine.stopAndReset()}><Square size={15}/><span>停止</span></button>:<button className="send-button" aria-label="发送消息" disabled={!native||!engine.canSend(text)} onClick={send}><ArrowUp size={18}/><span>发送</span></button>}</div></div></div><div className="composer-caption"><span>{snapshot.busy&&<LoaderCircle size={11} className="spin"/>}{native?(snapshot.updateStatus||snapshot.status):'启动原生客户端后，即可与普拉娜交谈'}</span><span>Enter 发送 · Shift + Enter 换行</span></div></div>
         </>}
         {['agent','live','system'].includes(page)&&<FeatureSettings page={page} settings={settings} update={update} engine={engine} notify={notify}/> }
+        {page==='reminders'&&<ReminderSettings notify={notify} busy={snapshot.busy} preview={previewReminder}/>}
         {page==='character'&&<DesktopSettings settings={settings} update={update} shown={shown} toggleCharacter={toggleCharacter} notify={notify}/>}
         {page==='appearance'&&<div className="instrument-grid appearance-grid"><InstrumentPanel title="APPEARANCE" subtitle="玻璃与显示"><div className="instrument-row"><span>明暗模式</span><TacticalSelect aria-label="明暗模式" value={panelTheme.mode} onChange={event=>changeTheme({...panelTheme,mode:event.target.value==='light'?'light':'dark'})}><option value="dark">深色</option><option value="light">浅色</option></TacticalSelect></div><InstrumentSwitch label="侧栏桌面毛玻璃" help="实时模糊侧栏后方的真实桌面，仅在本机处理。独立取景避开自身，截屏和录屏仍可显示窗口。" value={panelTheme.glass} change={value=>changeTheme({...panelTheme,glass:value})}/><InstrumentSlider label="底色浓度" value={Math.round(settings.panelOpacity*100)} min={0} max={100} unit="%" commit={value=>void update({panelOpacity:value/100})}/><InstrumentSwitch label="界面过渡动效" value={settings.transitionsEnabled} change={value=>void update({transitionsEnabled:value})}/><InstrumentSwitch label="什亭之匣启动动画" help="参考阿罗娜连接界面的启动演出，可随时跳过。" value={panelTheme.startupAnimation} change={value=>changeTheme({...panelTheme,startupAnimation:value})}/><div className="instrument-row"><span>连接界面演出</span><button className="button" onClick={()=>setStartupVisible(true)}>预览启动动画</button></div><div className="instrument-row"><span>角色渲染质量</span><TacticalSelect aria-label="角色渲染质量" value={settings.renderScale} onChange={event=>void update({renderScale:Number(event.target.value)})}><option value={1}>标准</option><option value={1.5}>精细 · 推荐</option><option value={2}>高精度</option></TacticalSelect></div><div className="instrument-row"><span>界面缩放</span><TacticalSelect aria-label="面板缩放" value={panelTheme.scale} onChange={event=>changeTheme({...panelTheme,scale:Number(event.target.value)})}><option value={.9}>90%</option><option value={1}>100%</option><option value={1.1}>110%</option></TacticalSelect></div></InstrumentPanel><PanelAppearance theme={panelTheme} change={changeTheme}/><PointerEffectsSettings/></div>}
         {page==='voice'&&<div className="settings-stack"><Card title="语音回应" description="保留逐句合成和连续播放，让文字、声音与角色表情一起呈现。">{toggle('chatVoice','聊天回复时播放语音','关闭后仍可阅读完整回复')}{toggle('bubbleAlwaysOnTop','字幕始终置顶')}{toggle('subtitlesEnabled','显示角色字幕','跟随当前语音分句显示，避免长时间遮挡桌面')}</Card><Card title="字幕外观" description="气泡自动贴近头部并选择屏幕内可用的一侧。水平间距为正时远离人物、为负时靠近人物，切换左右侧后方向含义不变。"><div className="subtitle-preview"><span>老师，我会陪着您。</span><small>字幕样式预览</small></div><div className="two-columns"><Range label="字幕字号" value={settings.subtitleFontSize} min={12} max={32} suffix=" px" onCommit={v=>void update({subtitleFontSize:v})}/><Range label="字幕气泡宽度" value={settings.subtitleWidth} min={30} max={95} onCommit={v=>void update({subtitleWidth:v})}/><Range label="字幕水平间距" value={settings.subtitleX} min={-40} max={40} suffix="%" onCommit={v=>void update({subtitleX:v})}/><Range label="字幕垂直偏移" value={settings.subtitleY} min={-40} max={90} suffix="%" onCommit={v=>void update({subtitleY:v})}/><Range label="最多显示行数" value={settings.subtitleMaxLines} min={2} max={8} suffix=" 行" onCommit={v=>void update({subtitleMaxLines:v})}/></div></Card><Card title="合适的停留"><div className="two-columns"><Range label="语音结束后" value={settings.subtitleTailSeconds} min={0} max={5} step={.1} suffix=" 秒" onCommit={v=>void update({subtitleTailSeconds:v})}/><Range label="无语音最长停留" value={settings.subtitleSilentSeconds} min={2} max={15} suffix=" 秒" onCommit={v=>void update({subtitleSilentSeconds:v})}/></div></Card></div>}
@@ -146,9 +218,10 @@ export function App(){
       </main>
       {page!=='chat'&&<footer className="app-footer"><span>PLANA ALIVE <i/>一份安静的陪伴</span><span>{version}</span></footer>}
     </div>
+    {snapshot.reminderProposal&&<ConfirmTask proposal={snapshot.reminderProposal} busy={snapshot.busy||!!snapshot.updating}/>}
     {snapshot.approval&&<div className="modal-shade"><section className="feature-modal" role="dialog" aria-modal="true" aria-label="本机操作确认"><h2>执行这一次本机操作？</h2><p>{({open_app:'打开程序',open_folder:'打开文件夹',open_url:'打开网页'} as Record<string,string>)[snapshot.approval.title]||snapshot.approval.title}</p><code>{snapshot.approval.target}</code><div className="feature-actions"><button className="button" autoFocus onClick={()=>snapshot.approval?.resolve(false)}>取消</button><button className="button primary" onClick={()=>snapshot.approval?.resolve(true)}>执行一次</button></div></section></div>}
-    {!startupVisible&&updateOpen&&snapshot.release&&<UpdateDialog release={{...snapshot.release,announcement:announcement||snapshot.release.announcement}} busy={snapshot.busy} onClose={()=>{const id=snapshot.release?.announcement?.id;if(id)localStorage.setItem('next-announcement',id);setAnnouncement(undefined);setUpdateOpen(false);}}/>}
-    {!snapshot.approval&&!updateOpen&&feedbackInbox.popup}
+    {!snapshot.reminderProposal&&!startupVisible&&updateOpen&&snapshot.release&&<UpdateDialog release={{...snapshot.release,announcement:announcement||snapshot.release.announcement}} busy={snapshot.busy} onClose={()=>{const id=snapshot.release?.announcement?.id;if(id)localStorage.setItem('next-announcement',id);setAnnouncement(undefined);setUpdateOpen(false);}}/>}
+    {!snapshot.reminderProposal&&!snapshot.approval&&!updateOpen&&feedbackInbox.popup}
     {notice&&<div className="toast" role="status"><Check size={15}/>{notice}</div>}
   </div>{startupVisible&&<StartupSequence outcome={!initialized?'pending':initializationError||snapshot.error?'error':!native?'preview':snapshot.ready?'connected':'offline'} detail={initializationError||snapshot.error||snapshot.status} motion={settings.transitionsEnabled} onDone={()=>setStartupVisible(false)}/>}</>;
 }
