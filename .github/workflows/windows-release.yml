@@ -139,6 +139,22 @@ jobs:
           需要 Microsoft Edge WebView2 Runtime。`SHA256SUMS` 可用于核对下载文件。
           NOTES
 
+          if [[ "$RELEASE_TAG" == "v0.4.0-alpha.48" ]]; then
+            cat >> release-notes.md <<'NOTES'
+
+          ## 本次更新
+
+          - 新增一次性和每日定时任务，可手动创建，也可在聊天中通过自定义文字模型提出提醒，确认后保存。
+          - 聊天显示双方的本地消息时间，已送达的提醒可在重启后查看（最近 24 小时，最多 20 条）。
+          - 改进提醒被打断后的重试、跨周日期、提前提醒和秒级时间解析。
+          - 改善聊天滚动体验，新增环境感知授权记忆选项。
+
+          ## 贡献者
+
+          感谢 @Seren-715 在 [PR #5](https://github.com/cm-ysqf/Plana_Alive/pull/5) 中贡献 Windows 定时任务、提醒对话和聊天时间显示，并补充回归测试。
+          NOTES
+          fi
+
           # Upload all assets while still a draft, so readers never see a partial release.
           # A failed upload can be retried; a published release is never overwritten.
           if gh release view "$RELEASE_TAG" --json isDraft > existing-release.json; then

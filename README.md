@@ -5,11 +5,11 @@
 **桌面陪伴 · 语音对话 · 情绪表达 · 直播互动**
 
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-9674D8?style=flat-square)](https://github.com/cm-ysqf/Plana_Alive/releases)
-[![Preview](https://img.shields.io/badge/Preview-0.4.0--alpha.47-E799C1?style=flat-square)](https://github.com/cm-ysqf/Plana_Alive/releases/tag/v0.4.0-alpha.47)
+[![Preview](https://img.shields.io/badge/Preview-0.4.0--alpha.48-E799C1?style=flat-square)](https://github.com/cm-ysqf/Plana_Alive/releases/tag/v0.4.0-alpha.48)
 [![Tauri](https://img.shields.io/badge/Tauri-2-24C8D8?style=flat-square)](desktop-next)
 [![Rust + React](https://img.shields.io/badge/Rust%20%2B%20React-TypeScript-697BC7?style=flat-square)](desktop-next/src)
 
-[下载客户端](https://github.com/cm-ysqf/Plana_Alive/releases/tag/v0.4.0-alpha.47) · [观看演示](https://www.bilibili.com/video/BV1BPCiztEf4/) · [功能介绍](#她能做什么) · [开发指南](#从源码开始) · [反馈问题](https://github.com/cm-ysqf/Plana_Alive/issues)
+[下载客户端](https://github.com/cm-ysqf/Plana_Alive/releases/tag/v0.4.0-alpha.48) · [观看演示](https://www.bilibili.com/video/BV1BPCiztEf4/) · [功能介绍](#她能做什么) · [开发指南](#从源码开始) · [反馈问题](https://github.com/cm-ysqf/Plana_Alive/issues)
 
 </div>
 
@@ -60,7 +60,7 @@ GitHub README 不支持内嵌 iframe 播放。上方封面可直接打开视频�
 
 ## 开始使用
 
-1. 在 [v0.4.0-alpha.47 Release](https://github.com/cm-ysqf/Plana_Alive/releases/tag/v0.4.0-alpha.47) 下载 `PlanaAlive-0.4.0-alpha.47-Next.exe`。
+1. 在 [v0.4.0-alpha.48 Release](https://github.com/cm-ysqf/Plana_Alive/releases/tag/v0.4.0-alpha.48) 下载 `PlanaAlive-0.4.0-alpha.48-Next.exe`。
 2. 在 Windows 上运行程序。需要 **Microsoft Edge WebView2 Runtime**；缺少时请先安装微软官方运行时。
 3. 打开 **连接与服务**，按需配置文本、视觉和语音通道。Key、模型权限与服务可用性由所选服务商决定。
 4. 在 **桌面与角色** 调整位置和大小，在 **外观与感受** 设置主题与鼠标特效。
