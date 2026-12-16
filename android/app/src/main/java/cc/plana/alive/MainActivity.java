@@ -15,7 +15,9 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);current=this;root=new FrameLayout(this);setContentView(root);
         root.setOnApplyWindowInsetsListener((view,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets bars=insets.getInsets(android.view.WindowInsets.Type.systemBars());view.setPadding(bars.left,bars.top,bars.right,bars.bottom);}else view.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;});
+        PetSession.get(this).shortcut(getIntent().getStringExtra("shortcut"));
     }
+    @Override public void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);PetSession.get(this).shortcut(intent.getStringExtra("shortcut"));}
     @Override public void onResume() {
         super.onResume();current=this;
         stopService(new Intent(this,PetService.class));

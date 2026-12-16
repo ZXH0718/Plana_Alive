@@ -1,3 +1,7 @@
 <resources>
-    <string name="awareness_description">由你主动开启后，普拉娜可留意前台应用和窗口标题；另行启用“读取窗口文字”后，仅在聊天或主动判断时读取部分可见文字，发送给所选文本 API。不开启截图、手势、按键或自动点击权限。可随时在应用中暂停或在此关闭服务。</string>
+    <string name="awareness_description">由你主动开启后，普拉娜可留意前台应用和窗口标题；另行启用“读取窗口文字”后，仅在聊天或主动判断时读取部分可见文字；另行开启“独立视觉通道”后，才会为画面识别截取当前屏幕。以上信息发送给所选 API。不开启手势、按键或自动点击权限。可随时在应用中暂停或在此关闭服务。</string>
+    <string name="shortcut_chat">和普拉娜说话</string>
+    <string name="shortcut_standby">让小憩</string>
+    <string name="shortcut_settings">打开设置</string>
+    <string name="shortcut_overlay">开启悬浮角色</string>
 </resources>

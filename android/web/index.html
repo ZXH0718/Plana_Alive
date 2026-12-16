@@ -26,14 +26,77 @@
       <label>观察间隔（秒）<input id="poll-seconds" type="number" min="1" max="10" value="1"></label><label>判断间隔（秒）<input id="check-seconds" type="number" min="15" max="1800" value="45"></label><label>同场景冷却（秒）<input id="cooldown-seconds" type="number" min="60" max="1800" value="180"></label>
       <p class="hint">连续主动开口两次未获回应后保持安静，直到你发送聊天消息。切换应用、点击角色和冷却结束都不会重置。辅助功能无法可靠识别所有全屏游戏，不希望被打扰时可随时暂停。</p><button id="pause-awareness" type="button">暂停感知 30 分钟</button><button id="resume-awareness" type="button">恢复感知</button><p id="awareness-status" class="hint" role="status"></p>
     </details>
+    <details><summary>外观与特效</summary>
+      <label>主题<select id="theme"><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></label>
+      <label>点击特效<input id="click-effect" type="checkbox" checked></label>
+      <label>拖动拖尾<input id="drag-effect" type="checkbox" checked></label>
+      <label>启动画面<input id="startup-animation" type="checkbox" checked></label>
+      <label>窗边小憩与待机<input id="standby-enabled" type="checkbox" checked></label>
+      <label>自动小憩间隔（分钟，0 为不自动）<input id="standby-minutes" type="number" min="0" max="120" value="4"></label>
+      <p class="hint">待机后自动切换为 Q 版小憩形态；1.5 秒内点击角色 5 次或发送消息恢复。长按角色可打开快捷菜单。</p>
+    </details>
+    <details><summary>提醒</summary>
+      <p class="hint">提醒保存在本机。到点后以字幕和语音提示，可选系统通知。也可以直接对普拉娜说“提醒我 8 点喝水”。</p>
+      <label>开启提醒<input id="reminders-enabled" type="checkbox" checked></label>
+      <div id="reminder-list" class="reminder-list"></div>
+      <form id="reminder-form">
+        <label>提醒内容<input id="reminder-title" maxlength="80" placeholder="例如：喝水"></label>
+        <label>时间<input id="reminder-when" type="datetime-local"></label>
+        <label>每天重复<input id="reminder-daily" type="checkbox"></label>
+        <label>语音播报<input id="reminder-voice" type="checkbox" checked></label>
+        <div class="button-row"><button type="submit">添加提醒</button></div>
+        <p id="reminder-status" class="hint" role="status"></p>
+      </form>
+    </details>
+    <details><summary>视觉通道</summary>
+      <p class="hint">独立视觉模型用于识别当前屏幕画面，截图只发送给你填写的视觉 API；Android 11 及以上支持辅助功能截图。画面摘要再交给文本模型。</p>
+      <label>开启画面识别<input id="vision-enabled" type="checkbox"></label>
+      <label>识别间隔（秒）<input id="vision-interval" type="number" min="15" max="600" step="1"></label>
+      <form id="vision-form">
+        <label>接口地址<input id="vision-url" type="url" placeholder="https://example.com/v1" maxlength="2048"></label>
+        <label>模型<input id="vision-model" type="text" maxlength="200" autocomplete="off"></label>
+        <label>API Key<input id="vision-key" type="password" maxlength="4000" autocomplete="off"></label>
+        <div class="button-row"><button type="submit">保存视觉通道</button><button id="vision-clear" type="button">清除 Key</button></div>
+        <p id="vision-status" class="hint" role="status"></p>
+      </form>
+    </details>
+    <details><summary>语音通道</summary>
+      <p class="hint">默认使用内置云端语音。也可改为自己的 OpenAI Audio Speech、GPT-SoVITS 或本项目兼容语音接口；逐句直连生成 WAV。Key 经 Android Keystore 加密保存在本机。</p>
+      <form id="speech-form">
+        <label>通道<select id="speech-channel"><option value="cloud">内置云端</option><option value="custom">我的语音 API</option></select></label>
+        <label>语音类型<select id="speech-mode"><option value="openai">OpenAI Audio Speech</option><option value="gpt-sovits">GPT-SoVITS</option><option value="plana">本项目兼容接口</option></select></label>
+        <label>接口地址<input id="speech-url" type="url" placeholder="https://example.com/v1" maxlength="2048"></label>
+        <label>模型<input id="speech-model" type="text" maxlength="200" autocomplete="off"></label>
+        <label>声音<input id="speech-voice" type="text" maxlength="200" autocomplete="off"></label>
+        <label>语速<input id="speech-speed" type="number" min="0.5" max="2" step="0.05" value="1"></label>
+        <label>参考音频路径<input id="speech-ref-audio" type="text" maxlength="1000"></label>
+        <label>参考文本<input id="speech-ref-text" type="text" maxlength="1000"></label>
+        <label>参考语言<input id="speech-ref-lang" type="text" maxlength="10" value="ja"></label>
+        <label>文本语言<input id="speech-text-lang" type="text" maxlength="10" value="ja"></label>
+        <label>API Key<input id="speech-key" type="password" maxlength="4000" autocomplete="off"></label>
+        <div class="button-row"><button type="submit">保存语音通道</button><button id="speech-clear" type="button">清除 Key</button></div>
+        <p id="speech-status" class="hint" role="status"></p>
+      </form>
+    </details>
+    <details><summary>更新与诊断</summary>
+      <label>开机自动启动悬浮角色<input id="auto-start" type="checkbox"></label>
+      <div class="button-row"><button id="update-check" type="button">检查更新</button><button id="update-install" type="button" hidden>下载并安装</button></div>
+      <p id="update-status" class="hint" role="status"></p>
+      <div class="button-row"><button id="logs-export" type="button">导出日志</button><button id="logs-share" type="button">分享日志</button></div>
+      <p class="hint">长按角色打开快捷菜单；悬浮角色时，通知栏提供穿透、锁定、小憩和关闭按钮；长按桌面图标也有快捷方式。</p>
+    </details>
     <div id="overlay-settings" hidden><label>锁定悬浮位置<input id="locked" type="checkbox"></label><button id="pass">开启点击穿透</button><p class="hint">锁定或穿透时无法拖动。穿透后通过通知栏“恢复触摸”恢复操作。</p><label>悬浮窗大小<input id="window-size" type="range" min="0.7" max="1.5" step="0.1" value="1"></label><button id="overlay-stop">关闭悬浮角色</button></div>
     <div id="geometry-settings" hidden><p class="hint">自定义悬浮窗口，单位 dp；超出屏幕时会自动调整。</p><label>宽度<input id="window-width" type="number" min="180" max="600" value="240"></label><label>高度<input id="window-height" type="number" min="240" max="1000" value="370"></label><label>水平位置<input id="window-x" type="number" min="0" max="10000" value="0"></label><label>垂直位置<input id="window-y" type="number" min="0" max="10000" value="120"></label><button id="geometry-apply" type="button">应用窗口尺寸和位置</button></div>
     <div class="button-row"><button id="stop">停止回复</button><button id="history-open">对话记录</button><button id="reconnect">重新连接</button></div>
     <details><summary>意见反馈</summary><p class="hint">上传云端，由 DeepSeek 整理后交管理员批阅。</p><form id="feedback"><label>类型<select id="feedback-category"><option value="experience">使用体验</option><option value="bug">问题报告</option><option value="feature">功能建议</option></select></label><input id="feedback-title" placeholder="简要说明" maxlength="100" required><textarea id="feedback-content" rows="3" placeholder="发生了什么，或希望如何改进？" maxlength="4000" required></textarea><button type="submit">提交反馈</button><p id="feedback-status" role="status"></p></form></details>
     <details><summary>异常日志</summary><p class="hint">日志保存在本机，包含启动、请求耗时、音频事件和异常类型，不含聊天正文或 API 密钥。遇到异常时可手动上传给管理员排查。每设备每分钟最多 3 次、每小时最多 15 次。</p><textarea id="logs-note" rows="2" maxlength="500" placeholder="补充异常现象（可选）"></textarea><button id="logs-upload" type="button">上传异常日志</button><p id="logs-status" role="status"></p></details>
-    <p class="hint">Android 0.2.0 · Pre-Release</p>
+    <p class="hint">Android 0.2.2 · Pre-Release</p>
   </dialog>
   <dialog id="history"><div class="dialog-title"><h2>刚刚的对话</h2><button id="history-close">关闭</button></div><div id="chat-log" role="log"></div><button id="history-clear">清空对话</button></dialog>
   <dialog id="announcement"><h2 id="announcement-title"></h2><p id="announcement-body"></p><button id="announcement-close">知道了</button></dialog>
   <audio id="audio" preload="auto"></audio>
+  <div id="startup" hidden><img id="startup-image" alt="" hidden><p id="startup-text" role="status"></p></div>
+  <div id="standby" hidden aria-label="普拉娜正在小憩"><img id="standby-image" alt="" hidden><p id="standby-hint" class="standby-hint"></p></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <dialog id="quick-menu"><div class="dialog-title"><h2>快捷设置</h2><button id="quick-close" aria-label="关闭快捷设置">×</button></div><div id="quick-items" class="quick-items"></div></dialog>
 </body></html>

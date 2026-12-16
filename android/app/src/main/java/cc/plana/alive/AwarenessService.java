@@ -3,15 +3,20 @@ package cc.plana.alive;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.graphics.Rect;
+import android.os.Build;
 import android.os.SystemClock;
+import android.util.Base64;
+import android.view.Display;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
 import java.util.*;
 
-/** Opt-in, read-only accessibility evidence. No screenshots, gestures or input hooks. */
+/** Opt-in, read-only accessibility evidence. Screenshots are only captured for an explicitly configured vision channel. */
 public final class AwarenessService extends AccessibilityService {
     static volatile AwarenessService instance;
     private String app="",title="";private int windowId=-1;
@@ -66,6 +71,32 @@ public final class AwarenessService extends AccessibilityService {
             }finally{if(root!=null)root.recycle();}
         }
         return value;
+    }
+    interface ScreenshotCallback { void ready(String dataUrl,String error); }
+    /** Captures the current display for the independent vision channel; Android 11+. */
+    void screenshot(ScreenshotCallback callback){
+        if(!allowed()){callback.ready(null,"请先开启环境感知");return;}
+        if(Build.VERSION.SDK_INT<30){callback.ready(null,"Android 11 及以上才支持画面识别");return;}
+        takeScreenshot(Display.DEFAULT_DISPLAY,getMainExecutor(),new TakeScreenshotCallback(){
+            @Override public void onSuccess(ScreenshotResult result){
+                Bitmap bitmap=null;
+                try{
+                    bitmap=Bitmap.wrapHardwareBuffer(result.getHardwareBuffer(),result.getColorSpace());
+                    if(bitmap==null){callback.ready(null,"截图失败");return;}
+                    Bitmap soft=bitmap.copy(Bitmap.Config.ARGB_8888,false);
+                    if(soft==null){callback.ready(null,"截图失败");return;}
+                    ByteArrayOutputStream out=new ByteArrayOutputStream();
+                    soft.compress(Bitmap.CompressFormat.JPEG,70,out);
+                    soft.recycle();
+                    callback.ready("data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP),null);
+                }catch(Exception e){callback.ready(null,"截图失败");}
+                finally{
+                    if(bitmap!=null)bitmap.recycle();
+                    try{result.getHardwareBuffer().close();}catch(Exception ignored){}
+                }
+            }
+            @Override public void onFailure(int errorCode){callback.ready(null,"截图失败（"+errorCode+"）");}
+        });
     }
     @Override public void onInterrupt(){clear();}
     @Override public void onDestroy(){instance=null;clear();super.onDestroy();}

@@ -3,6 +3,7 @@
     android:accessibilityFeedbackType="feedbackGeneric"
     android:notificationTimeout="500"
     android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
     android:accessibilityFlags="flagRetrieveInteractiveWindows"
     android:description="@string/awareness_description"
     android:settingsActivity="cc.plana.alive.MainActivity" />

@@ -17,6 +17,10 @@ fs.mkdirSync(path.join(out,'voices'),{recursive:true});
 for(let i=1;i<=5;i++){const name=`np0035_work_talk_${i}.ogg`;fs.copyFileSync(path.join(root,'desktop/ui/voices',name),path.join(out,'voices',name));}
 fs.writeFileSync(path.join(out,'catalog.json'),JSON.stringify({plana:catalogFor(path.join(root,'public')).plana}));
 fs.copyFileSync(path.join(root,'desktop/update-public-key.json'),path.join(out,'update-public-key.json'));
+fs.mkdirSync(path.join(out,'assets/standby'),{recursive:true});
+for(const name of ['character.png','closed.png','eye-mask.png','halo.png'])fs.copyFileSync(path.join(root,'desktop-next/assets/standby',name),path.join(out,'assets/standby',name));
+fs.copyFileSync(path.join(root,'desktop-next/src/assets/startup-plana-connecting-hd.png'),path.join(out,'assets/startup-connecting.png'));
+fs.copyFileSync(path.join(root,'desktop-next/src/assets/startup-plana-complete-hd.png'),path.join(out,'assets/startup-complete.png'));
 console.log('Android model, client modules and interaction voices prepared.');
 
 fs.copyFileSync(path.join(root,'desktop/ui/proactive-controller.js'),path.join(out,'shared/proactive-controller.js'));

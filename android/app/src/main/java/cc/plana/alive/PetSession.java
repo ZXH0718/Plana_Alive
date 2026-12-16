@@ -25,11 +25,14 @@ import java.util.*;
 import java.util.concurrent.*;
 
 final class PetSession {
-    static final String HOME="https://appassets.androidplatform.net/index.html",CLOUD="http://8.156.38.132";
+    static final String HOME="https://appassets.androidplatform.net/index.html",CLOUD="http://8.156.38.132",VERSION="0.2.2";
     private static PetSession instance;
     final Context context;final WebView web;final SharedPreferences prefs;
     final ClientLog log;
     final CustomApi customApi;
+    final VisionApi visionApi;
+    final SpeechApi speechApi;
+    final UpdateManager updateManager;
     final ConcurrentHashMap<String,android.app.AlertDialog> toolDialogs=new ConcurrentHashMap<>();
     final ConcurrentHashMap<String,String> errorCodes=new ConcurrentHashMap<>();
     final ConcurrentHashMap<String,Socket> webSockets=new ConcurrentHashMap<>();
@@ -42,10 +45,11 @@ final class PetSession {
     private final AudioManager audioManager;private final AudioFocusRequest audioFocus;
     boolean loaded=false,overlay=false,pauseRequested=false;
     long keepTaskUntil=0;
+    String pendingShortcut;
     static PetSession get(Context c){if(instance==null)instance=new PetSession(c.getApplicationContext());return instance;}
     static boolean observing(){return instance!=null&&!instance.pauseRequested&&(instance.overlay||MainActivity.current!=null);}
     @SuppressWarnings("SetJavaScriptEnabled") private PetSession(Context c){
-        context=c;log=new ClientLog(c);prefs=c.getSharedPreferences("plana",Context.MODE_PRIVATE);customApi=new CustomApi(c);
+        context=c;log=new ClientLog(c);prefs=c.getSharedPreferences("plana",Context.MODE_PRIVATE);customApi=new CustomApi(c);visionApi=new VisionApi(c);speechApi=new SpeechApi(c);updateManager=new UpdateManager(c);
         try{JSONObject saved=new JSONObject(prefs.getString("cookies","{}"));Iterator<String> keys=saved.keys();while(keys.hasNext()){String key=keys.next();cookies.put(key,saved.getString(key));}}catch(Exception ignored){}
         audioManager=(AudioManager)c.getSystemService(Context.AUDIO_SERVICE);
         audioFocus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
@@ -80,7 +84,7 @@ final class PetSession {
                     return new WebResourceResponse(mime,"UTF-8",200,"OK",headers,context.getAssets().open("web"+file));
                 }catch(Exception e){return denied();}
             }
-            @Override public void onPageFinished(WebView v,String url){if(HOME.equals(url)){loaded=true;mode();if(pauseRequested)pause();}}
+            @Override public void onPageFinished(WebView v,String url){if(HOME.equals(url)){loaded=true;mode();if(pauseRequested)pause();if(pendingShortcut!=null){String name=pendingShortcut;pendingShortcut=null;evaluate("window.mobileShortcut&&mobileShortcut("+JSONObject.quote(name)+")");}}}
             @Override public void onReceivedError(WebView v,WebResourceRequest r,android.webkit.WebResourceError e){try{log.add("web_resource_error",new JSONObject().put("source","webview").put("errorType","LoadError"));}catch(Exception ignored){}}
             @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse response){try{log.add("web_resource_http",new JSONObject().put("status",response.getStatusCode()));}catch(Exception ignored){}}
             @Override public boolean onRenderProcessGone(WebView v,android.webkit.RenderProcessGoneDetail d){log.add("web_renderer_gone");message("角色画面已停止，请关闭后重新打开应用。");return true;}
@@ -101,6 +105,7 @@ final class PetSession {
     void pause(){pauseRequested=true;keepTaskUntil=0;evaluate("window.mobilePause&&mobilePause()");web.onPause();if(AwarenessService.instance!=null)AwarenessService.instance.clear();audioManager.abandonAudioFocusRequest(audioFocus);for(String id:waiting)cancelled.add(id);for(HttpURLConnection connection:connections.values())connection.disconnect();for(Socket socket:webSockets.values())try{socket.close();}catch(Exception ignored){}webSockets.clear();for(Map.Entry<String,android.app.AlertDialog> entry:toolDialogs.entrySet()){entry.getValue().dismiss();finishLocal(entry.getKey(),null,"已停止");}}
     void background(){if(System.currentTimeMillis()<keepTaskUntil){evaluate("window.mobileBackground&&mobileBackground()");web.onPause();main.postDelayed(()->{if(MainActivity.current==null&&!PetService.active&&System.currentTimeMillis()>=keepTaskUntil)pause();},120000);}else pause();}
     void back(){evaluate("window.mobileBack&&mobileBack()");}
+    void shortcut(String name){if(name==null||!name.matches("[a-z]{1,20}"))return;if(loaded)evaluate("window.mobileShortcut&&mobileShortcut("+JSONObject.quote(name)+")");else pendingShortcut=name;}
     void message(String text){Toast.makeText(context,text,Toast.LENGTH_LONG).show();}
     void evaluate(String script){if(loaded)web.evaluateJavascript(script,null);}
     synchronized String cookieHeader(){StringBuilder out=new StringBuilder();for(Map.Entry<String,String> entry:cookies.entrySet())out.append(entry.getKey()).append('=').append(entry.getValue()).append("; ");return out.toString();}
@@ -111,7 +116,7 @@ final class PetSession {
     }
     private int sendIdentifiedHeaders(HttpURLConnection c,boolean get,String body,String id)throws IOException{
         if(cancelled.contains(id))throw new IOException("已停止");
-        c.setRequestProperty("Cookie",cookieHeader());c.setRequestProperty("User-Agent","PlanaAlive-Android/0.2.1");
+        c.setRequestProperty("Cookie",cookieHeader());c.setRequestProperty("User-Agent","PlanaAlive-Android/"+VERSION);
         if(!get){c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json; charset=utf-8");byte[] bytes=body.getBytes("UTF-8");c.setFixedLengthStreamingMode(bytes.length);try(OutputStream out=c.getOutputStream()){out.write(bytes);}}
         int status=c.getResponseCode();remember(c);return status;
     }
@@ -134,11 +139,42 @@ final class PetSession {
                 if(cancelled.contains(id))throw new IOException("已停止");
                 JSONObject value, input=body==null?new JSONObject():new JSONObject(body);
                 if(route.equals("/local-api/settings"))value=body==null?customApi.visible():customApi.save(input);
+                else if(route.equals("/local-api/vision"))value=body==null?visionApi.visible():visionApi.save(input);
+                else if(route.equals("/local-api/speech"))value=body==null?speechApi.visible():speechApi.save(input);
+                else if(route.equals("/local/device/state"))value=new JSONObject().put("autoStart",prefs.getBoolean("autoStart",false)).put("version",VERSION);
+                else if(route.equals("/local/device/update/check"))value=updateManager.check();
+                else if(route.equals("/local/device/speech"))value=speechApi.speak(input.getString("text"));
+                else if(route.equals("/local/device/visual")){
+                    if(!prefs.getBoolean("agentEnabled",false)||!prefs.getBoolean("awarenessEnabled",false)||!prefs.getBoolean("visionEnabled",false)||pauseRequested)throw new IOException("窗口画面感知已关闭");
+                    if(!visionApi.ready())throw new IOException("独立视觉通道尚未配置，请填写支持图片的模型、API 地址和 Key");
+                    final AwarenessService service=AwarenessService.instance;if(service==null)throw new IOException("辅助功能未开启");
+                    deferred=true;
+                    main.post(()->{
+                        String scene;
+                        try{JSONObject snapshot=service.snapshot(false);scene=snapshot.optString("app","")+"\n"+snapshot.optString("title","");}catch(Exception e){finishLocal(id,null,"暂时无法读取窗口线索");return;}
+                        service.screenshot(new AwarenessService.ScreenshotCallback(){
+                            public void ready(String dataUrl,String error){
+                                if(error!=null){finishLocal(id,null,error);return;}
+                                network.execute(()->{
+                                    HttpURLConnection connection=null;
+                                    try{
+                                        connection=visionApi.connection();if(cancelled.contains(id))throw new IOException("已停止");
+                                        JSONObject summary=visionApi.complete(connection,dataUrl,"请识别当前窗口。");
+                                        finishLocal(id,new JSONObject().put("visual",new JSONObject().put("summary",summary).put("at",System.currentTimeMillis()).put("source","independent-vision-model").put("window",scene)),null);
+                                    }catch(Exception e){finishLocal(id,null,e.getMessage()==null?"视觉识别失败":e.getMessage());}
+                                    finally{if(connection!=null)connection.disconnect();}
+                                });
+                            }
+                        });
+                    });
+                    return;
+                }
                 else if(route.equals("/local-api/chat")){
                     connection=customApi.connection();connections.put(id,connection);if(cancelled.contains(id))throw new IOException("已停止");
                     try{value=customApi.complete(connection,input);}catch(Exception error){if(error instanceof IOException&&error.getMessage()!=null&&error.getMessage().startsWith("自定义 API"))throw error;throw new IOException("自定义 API 连接失败或回复无效，请检查网络和配置");}
                 }else if(route.equals("/local/device/settings")){
-                    SharedPreferences.Editor edit=prefs.edit();for(String key:new String[]{"agentEnabled","awarenessEnabled","windowTextEnabled"})if(input.has(key))edit.putBoolean(key,input.getBoolean(key));
+                    SharedPreferences.Editor edit=prefs.edit();for(String key:new String[]{"agentEnabled","awarenessEnabled","windowTextEnabled","visionEnabled"})if(input.has(key))edit.putBoolean(key,input.getBoolean(key));
+                    if(input.has("visionInterval"))edit.putInt("visionInterval",Math.max(15,Math.min(600,input.optInt("visionInterval",30))));
                     if(input.has("awarenessPausedUntil"))edit.putLong("awarenessPausedUntil",Math.max(0,input.getLong("awarenessPausedUntil")));
                     edit.commit();if(AwarenessService.instance!=null&&(!prefs.getBoolean("agentEnabled",false)||!prefs.getBoolean("awarenessEnabled",false)||System.currentTimeMillis()<prefs.getLong("awarenessPausedUntil",0)))AwarenessService.instance.clear();
                     value=new JSONObject().put("accessibility",AwarenessService.instance!=null);
@@ -160,14 +196,14 @@ final class PetSession {
     final class Bridge {
         @JavascriptInterface public void log(String event,String details){try{PetSession.this.log.add(event,new JSONObject(details));}catch(Exception ignored){}}
         @JavascriptInterface public String logs(){return PetSession.this.log.snapshot();}
-        @JavascriptInterface public String info(){return "{\"version\":\"0.2.1\",\"platform\":\"android\"}";}
+        @JavascriptInterface public String info(){return "{\"version\":\""+VERSION+"\",\"platform\":\"android\"}";}
         @JavascriptInterface public String observation(){try{return AwarenessService.instance==null?"null":String.valueOf(AwarenessService.instance.snapshot(false));}catch(Exception e){return "null";}}
         @JavascriptInterface public boolean accessibility(){return AwarenessService.instance!=null;}
         @JavascriptInterface public void cancel(String id){if(waiting.contains(id))cancelled.add(id);HttpURLConnection c=connections.remove(id);if(c!=null)c.disconnect();Socket socket=webSockets.remove(id);if(socket!=null)try{socket.close();}catch(Exception ignored){}main.post(()->{android.app.AlertDialog dialog=toolDialogs.remove(id);if(dialog!=null){dialog.dismiss();finishLocal(id,null,"已停止");}});}
         @JavascriptInterface public void request(String id,String route,String body){
             if(id==null||!id.matches("[a-zA-Z0-9-]{1,80}"))return;
             boolean get=body==null||body.equals("null");
-            boolean localRoute=(get?Arrays.asList("/local-api/settings"):Arrays.asList("/local-api/settings","/local-api/chat","/local/device/settings","/local/device/context","/local/device/tool")).contains(route);
+            boolean localRoute=(get?Arrays.asList("/local-api/settings","/local-api/vision","/local-api/speech","/local/device/state","/local/device/update/check"):Arrays.asList("/local-api/settings","/local-api/chat","/local-api/vision","/local-api/speech","/local/device/settings","/local/device/context","/local/device/visual","/local/device/speech","/local/device/tool")).contains(route);
             if(localRoute){if(!get&&body.length()>160000){result(id,null,"请求过大");return;}if(waiting.size()>=6||!waiting.add(id)){result(id,null,"请求较多，请稍后重试");return;}local(id,route,get?null:body);return;}
             if(!(get?Arrays.asList("/api/inference/config","/api/releases/latest"):Arrays.asList("/api/chat","/api/tts","/api/feedback","/api/diagnostics/logs")).contains(route)||(!get&&body.length()>(route.equals("/api/chat")?100000:route.equals("/api/diagnostics/logs")?65536:20000))){result(id,null,"请求格式无效");return;}
             if(waiting.size()>=6||!waiting.add(id)){result(id,null,"请求较多，请稍后重试");return;}
@@ -207,6 +243,23 @@ final class PetSession {
                 else if(name.equals("pass")&&PetService.instance!=null)PetService.instance.passthrough(value.optBoolean("value"));
                 else if(name.equals("audio"))audioManager.requestAudioFocus(audioFocus);
                 else if(name.equals("accessibility")){Intent i=new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);context.startActivity(i);}
+                else if(name.equals("autostart")){prefs.edit().putBoolean("autoStart",value.optBoolean("value",false)).commit();}
+                else if(name.equals("install-update"))updateManager.install(value.optString("url"),value.optString("version"));
+                else if(name.equals("notify")){
+                    android.app.NotificationManager notifications=(android.app.NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+                    android.app.NotificationChannel channel=new android.app.NotificationChannel("reminder","提醒",android.app.NotificationManager.IMPORTANCE_DEFAULT);
+                    notifications.createNotificationChannel(channel);
+                    Intent open=new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+                    int flags=android.app.PendingIntent.FLAG_UPDATE_CURRENT|android.app.PendingIntent.FLAG_IMMUTABLE;
+                    android.app.Notification notification=new android.app.Notification.Builder(context,"reminder")
+                        .setSmallIcon(cc.plana.alive.R.drawable.ic_plana).setContentTitle(value.optString("title","普拉娜")).setContentText(value.optString("text",""))
+                        .setAutoCancel(true).setContentIntent(android.app.PendingIntent.getActivity(context,0,open,flags)).build();
+                    notifications.notify((int)(System.currentTimeMillis()%100000),notification);
+                }
+                else if(name.equals("export-logs")||name.equals("share-logs")){
+                    Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT,"普拉娜诊断日志").putExtra(Intent.EXTRA_TEXT,log.snapshot());
+                    context.startActivity(Intent.createChooser(share,"分享诊断日志").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                }
             }catch(Exception e){try{log.add("control_failed",new JSONObject().put("errorType",e.getClass().getSimpleName()));}catch(Exception ignored){}message("操作未完成，请重新打开应用。");}
         });}
     }

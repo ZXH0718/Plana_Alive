@@ -1,0 +1,23 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="chat" android:enabled="true" android:icon="@drawable/ic_plana" android:shortcutShortLabel="@string/shortcut_chat" android:shortcutLongLabel="@string/shortcut_chat">
+        <intent android:action="cc.plana.alive.SHORTCUT" android:targetPackage="cc.plana.alive" android:targetClass="cc.plana.alive.MainActivity">
+            <extra android:name="shortcut" android:value="chat" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+    <shortcut android:shortcutId="standby" android:enabled="true" android:icon="@drawable/ic_plana" android:shortcutShortLabel="@string/shortcut_standby" android:shortcutLongLabel="@string/shortcut_standby">
+        <intent android:action="cc.plana.alive.SHORTCUT" android:targetPackage="cc.plana.alive" android:targetClass="cc.plana.alive.MainActivity">
+            <extra android:name="shortcut" android:value="standby" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="settings" android:enabled="true" android:icon="@drawable/ic_plana" android:shortcutShortLabel="@string/shortcut_settings" android:shortcutLongLabel="@string/shortcut_settings">
+        <intent android:action="cc.plana.alive.SHORTCUT" android:targetPackage="cc.plana.alive" android:targetClass="cc.plana.alive.MainActivity">
+            <extra android:name="shortcut" android:value="settings" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="overlay" android:enabled="true" android:icon="@drawable/ic_plana" android:shortcutShortLabel="@string/shortcut_overlay" android:shortcutLongLabel="@string/shortcut_overlay">
+        <intent android:action="cc.plana.alive.SHORTCUT" android:targetPackage="cc.plana.alive" android:targetClass="cc.plana.alive.MainActivity">
+            <extra android:name="shortcut" android:value="overlay" />
+        </intent>
+    </shortcut>
+</shortcuts>
