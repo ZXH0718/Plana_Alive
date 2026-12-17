@@ -62,7 +62,6 @@ final class CustomApi {
         String channel=next.getString("channel"),url=next.getString("url"),model=next.getString("model"),mode=next.getString("promptMode");
         if(!java.util.Arrays.asList("cloud","custom").contains(channel)||!java.util.Arrays.asList("system","task").contains(mode))throw new IOException("通道或提示模式无效");
         if(!url.isEmpty())endpoint(url);
-        if(channel.equals("custom")&&(url.isEmpty()||model.isEmpty()))throw new IOException("请填写 API 地址和模型");
         String old=prefs.getString("url",""),encrypted=prefs.getString("encryptedKey","");
         if(!encrypted.isEmpty()&&!url.isEmpty()&&!old.isEmpty()&&!authority(old).equals(authority(url))&&!patch.has("apiKey"))throw new IOException("切换服务商时请重新填写或清除 Key");
         if(patch.has("apiKey"))encrypted=encrypt(field(patch,"apiKey",4000));

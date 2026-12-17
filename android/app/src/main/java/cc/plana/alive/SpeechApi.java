@@ -69,9 +69,6 @@ final class SpeechApi {
         String channel=next.getString("channel"),mode=next.getString("mode"),url=next.getString("url");
         if(!java.util.Arrays.asList("cloud","custom").contains(channel)||!java.util.Arrays.asList("openai","gpt-sovits","plana").contains(mode))throw new IOException("通道或模式无效");
         if(!url.isEmpty())endpoint(url,mode);
-        if(channel.equals("custom")&&url.isEmpty())throw new IOException("请填写语音 API 地址");
-        if(channel.equals("custom")&&mode.equals("openai")&&(next.getString("model").isEmpty()||next.getString("voice").isEmpty()))throw new IOException("请填写模型和音色");
-        if(channel.equals("custom")&&mode.equals("gpt-sovits")&&next.getString("referenceAudio").isEmpty())throw new IOException("请填写参考音频路径");
         double speed=1;try{speed=Double.parseDouble(next.getString("speed"));}catch(Exception ignored){}
         if(Double.isNaN(speed)||Double.isInfinite(speed)||speed<0.1||speed>3)throw new IOException("语速须为 0.1 到 3 之间的数字");
         String old=prefs.getString("url",""),encrypted=prefs.getString("encryptedKey","");
