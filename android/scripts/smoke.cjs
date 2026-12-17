@@ -22,10 +22,13 @@ app.whenReady().then(async()=>{
     if(body){const {apiKey,...safe}=body;api={...api,...safe,...(apiKey!==undefined?{hasApiKey:Boolean(apiKey)}:{})};api.ready=api.channel==='custom'&&Boolean(api.url&&api.model);}
     value=api;
    }
-   else if(route==='/local-api/chat')value={content:JSON.stringify({reply:'老师，您好。今天也请多关照。',speech:'先生、こんにちは。今日もよろしくお願いします。',control:{emotion:'happy',intensity:.6,halo:'love',actions:['blink']},tools:[],quiet:false})};
+   else if(route==='/local-api/chat'){
+    const request=JSON.stringify(body),desktop=request.includes('"desktop"'),proactive=request.includes('"proactive":true');
+    value={content:JSON.stringify({reply:'老师，您好。今天也请多关照。',speech:'先生、こんにちは。今日もよろしくお願いします。',control:{emotion:'happy',intensity:.6,halo:'love',actions:['blink']},...(desktop?{tools:[],...(proactive?{quiet:false}:{})}:{})})};
+   }
    else if(route==='/local-api/vision')value={channel:'cloud',url:'',model:'',hasApiKey:false,ready:false};
    else if(route==='/local-api/speech')value={channel:'cloud',mode:'openai',url:'',model:'',voice:'',speed:1,referenceAudio:'',referenceText:'',referenceLanguage:'ja',textLanguage:'ja',hasApiKey:false,ready:false};
-   else if(route==='/local/device/state')value={autoStart:false,version:'0.3.8'};
+   else if(route==='/local/device/state')value={autoStart:false,version:'0.3.9'};
    else if(route==='/local/device/update/check')value={available:false,message:'已是最新版本'};
    else if(route==='/local/device/speech')value={audio:wav.toString('base64')};
    else if(route==='/api/chat'){if(delayChat)await new Promise(r=>setTimeout(r,1200));if(failChat)error='测试连接失败';else value={reply:'老师，您好。今天也请多关照。',speech:'先生、こんにちは。今日もよろしくお願いします。',segments:[{reply:'老师，您好。',speech:'先生、こんにちは。'},{reply:'今天也请多关照。',speech:'今日もよろしくお願いします。'}],control:{emotion:'happy',intensity:.6,halo:'love',sweat:.4,actions:['blink']}};}
@@ -55,9 +58,9 @@ app.whenReady().then(async()=>{
   await until('!document.getElementById("bubble").classList.contains("visible")');
   console.log('PASS: rendered character; compact chat auto-hides; paired subtitles and two audible segments without artificial gap; subtitle expires; mouth controls remain local');
   await run(`document.getElementById('settings-open').click();document.getElementById('feedback-title').value='安卓反馈';document.getElementById('feedback-content').value='测试反馈';document.getElementById('feedback').requestSubmit(document.querySelector('#feedback button'));`);
-  await until('document.getElementById("feedback-status").textContent.includes("反馈已收到")');assert.equal(feedback.appVersion,'android-0.3.8');assert.equal(feedback.content,'测试反馈');
+  await until('document.getElementById("feedback-status").textContent.includes("反馈已收到")');assert.equal(feedback.appVersion,'android-0.3.9');assert.equal(feedback.content,'测试反馈');
   await run(`document.getElementById('logs-note').value='无声时上传';document.getElementById('logs-upload').click();`);
-  await until('document.getElementById("logs-status").textContent.includes("日志已上传")');assert.equal(uploadedLogs.appVersion,'android-0.3.8');assert.equal(uploadedLogs.note,'无声时上传');assert.equal(uploadedLogs.events[0].event,'app_start');
+  await until('document.getElementById("logs-status").textContent.includes("日志已上传")');assert.equal(uploadedLogs.appVersion,'android-0.3.9');assert.equal(uploadedLogs.note,'无声时上传');assert.equal(uploadedLogs.events[0].event,'app_start');
   logLimited=true;await run('document.getElementById("logs-upload").click()');await until('document.getElementById("logs-status").textContent.includes("每小时最多 15 次")');
   assert.equal(await run('document.getElementById("logs-upload").disabled'),false);
   await run(`document.getElementById('settings-close').click();mobileMode(true);document.getElementById('overlay-menu').click();document.getElementById('locked').click();document.getElementById('settings-close').click();`);
@@ -93,7 +96,8 @@ app.whenReady().then(async()=>{
   await run(`document.getElementById('settings-close').click();document.getElementById('chat-open').click();document.getElementById('message').value='自定义通道';document.getElementById('composer').requestSubmit(document.getElementById('send'));`);
   await until('!mobileDiagnostics().busy&&document.getElementById("chat-log").children.length===2');
   const custom=requests.find(r=>r.route==='/local-api/chat');assert.equal(custom.body.model,'deepseek-chat');assert.match(custom.body.messages[0].content,/segments/);
-  assert.ok(requests.some(r=>r.route==='/api/chat'&&typeof r.body.externalReply==='string'));
+  assert.equal(requests.some(r=>r.route==='/api/chat'&&typeof r.body.externalReply==='string'),false);
+  assert.match(await run('document.getElementById("chat-log").textContent'),/老师，您好。今天也请多关照。/);
   assert.equal(JSON.stringify(requests.filter(r=>r.route.startsWith('/api/'))).includes('synthetic-test-key'),false);
   await run(`document.getElementById('settings-open').click();for(const id of ['agent-enabled','awareness-enabled','window-text','proactive-enabled'])document.getElementById(id).checked=true;document.getElementById('proactive-voice').checked=false;document.getElementById('check-seconds').value=15;document.getElementById('cooldown-seconds').value=60;document.getElementById('proactive-enabled').dispatchEvent(new Event('change'));document.getElementById('settings-close').click();mobileMode(true);`);
   phoneTime=Date.now();await run(`window.testNow=${phoneTime};Date.now=()=>window.testNow;mobileResume()`);
@@ -110,7 +114,7 @@ app.whenReady().then(async()=>{
   await run(`document.getElementById('chat-open').click();document.getElementById('message').value='我在呢';document.getElementById('composer').requestSubmit(document.getElementById('send'));`);
   await until('!mobileDiagnostics().busy&&mobileDiagnostics().initiative.unanswered===0');
   assert.equal(await run('mobileDiagnostics().initiative.waitingForReply'),false);
-  assert.ok(requests.some(r=>r.route==='/api/chat'&&r.body.desktop?.platform==='android'&&r.body.desktop?.proactive));
+  assert.ok(requests.some(r=>r.route==='/local-api/chat'&&JSON.stringify(r.body.messages).includes('"proactive":true')));
   assert.deepEqual(errors,[]);
   console.log('PASS: custom API form, bundled role protocol, no key in cloud payload, Android awareness, two unanswered initiatives stay quiet until actual user chat');
   failTts=true;

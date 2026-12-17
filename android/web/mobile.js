@@ -53,9 +53,13 @@ async function request(route,body,signal){
     const answer=await agent.chat(body,signal);
     await whenVisible(signal);return answer;
   }
-  if(route==='/api/tts'&&speechConfig.channel==='custom'){
-    if(!speechConfig.ready)throw Error('语音通道尚未配置完成');
-    return network('/local/device/speech',{text:body.text},signal);
+  if(route==='/api/tts'){
+    if(speechConfig.channel==='custom'){
+      if(!speechConfig.ready)throw Error('语音通道尚未配置完成');
+      return network('/local/device/speech',{text:body.text},signal);
+    }
+    try{return await network(route,body,signal);}
+    catch(error){signal?.throwIfAborted();throw Error('内置语音暂不可用，请在“连接与服务”配置“我的语音 API”（'+error.message+'）');}
   }
   return network(route,body,signal);
 }
@@ -84,7 +88,7 @@ async function send(event){
   if(/^(?:普拉娜[，,。\s]*)?(?:先)?(?:安静|别打扰|不要主动说话|暂时别说话)/u.test(text))pauseAwareness();
   busy=true;sendFailed=false;const epoch=++sendEpoch;$('send').disabled=true;showComposer(false);const original=text;
   try{
-    if(!connected){status('尚未连接云端，正在重连…');await connect();if(!connected||epoch!==sendEpoch||paused)return;}
+    if(!connected){status('尚未连接聊天接口，正在重连…');await connect();if(!connected||epoch!==sendEpoch||paused)return;}
     await conversation.run(text,'plana',true,settings.voice);if(epoch===sendEpoch&&!sendFailed&&$('message').value.trim()===original)$('message').value='';
   }
   finally{if(epoch===sendEpoch){busy=false;$('send').disabled=false;}}
@@ -100,7 +104,11 @@ async function touchVoice(preview=false){
 }
 async function connect(){
   connected=false;$('reconnect').disabled=true;
-  try{const config=await network('/api/inference/config');if(apiConfig.channel==='custom'?!apiConfig.ready:!config.chatReady)throw Error('聊天接口尚未配置');connected=true;status('老师，想说些什么？');}
+  try{
+    if(apiConfig.channel==='custom'){if(!apiConfig.ready)throw Error('聊天接口尚未配置');}
+    else{const config=await network('/api/inference/config');if(!config.chatReady)throw Error('聊天接口尚未配置');}
+    connected=true;status('老师，想说些什么？');
+  }
   catch(error){status(error.message+' · 点击重新连接');}
   finally{$('reconnect').disabled=false;}
 }
@@ -154,6 +162,7 @@ async function testApi(){
     renderApi(saved);
     const result=await network('/local-api/chat',{model,messages:[{role:'user',content:'只回复 OK'}],max_tokens:16,stream:false},controller.signal);
     status.textContent='连接成功：'+String(result.content||'').trim().slice(0,40);
+    await connect();
   }catch(error){status.textContent='连接失败：'+(error.name==='AbortError'?'请求超时':error.message);}
   finally{clearTimeout(timer);for(const button of form.querySelectorAll('button'))button.disabled=false;}
 }
@@ -226,7 +235,7 @@ async function saveSpeech(clear=false){
 }
 async function switchApiChannel(){
   const channel=channelValue('api-channel');$('api-status').textContent='正在切换通道…';
-  try{const saved=await network('/local-api/settings',{channel});renderApi(saved);$('api-status').textContent=channel==='cloud'?'已切换为“内置服务器”。':saved.ready?'已切换为“我的 API”。':'已切换为“我的 API”，请填写接口地址和模型后保存。';if(channel==='cloud')await connect();}
+  try{const saved=await network('/local-api/settings',{channel});renderApi(saved);connected=false;$('api-status').textContent=channel==='cloud'?'已切换为“内置服务器”。':saved.ready?'已切换为“我的 API”。':'已切换为“我的 API”，请填写接口地址和模型后保存。';if(saved.channel!=='custom'||saved.ready)await connect();}
   catch(error){$('api-status').textContent='切换失败：'+error.message;renderApi(apiConfig);}
 }
 async function switchSpeechChannel(){
@@ -336,7 +345,7 @@ function installControls(){
   document.documentElement.style.setProperty('--subtitle',settings.font+'px');
   $('feedback').onsubmit=async event=>{
     event.preventDefault();const button=event.submitter;button.disabled=true;
-    try{feedbackId??=crypto.randomUUID();const result=await network('/api/feedback',{requestId:feedbackId,category:$('feedback-category').value,title:$('feedback-title').value.trim(),content:$('feedback-content').value.trim(),appVersion:'android-0.3.8'});$('feedback-status').textContent='反馈已收到 · '+result.id;$('feedback').reset();feedbackId=null;}
+    try{feedbackId??=crypto.randomUUID();const result=await network('/api/feedback',{requestId:feedbackId,category:$('feedback-category').value,title:$('feedback-title').value.trim(),content:$('feedback-content').value.trim(),appVersion:'android-0.3.9'});$('feedback-status').textContent='反馈已收到 · '+result.id;$('feedback').reset();feedbackId=null;}
     catch(error){$('feedback-status').textContent=error.message;}finally{button.disabled=false;}
   };
 }

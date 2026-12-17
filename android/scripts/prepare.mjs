@@ -5,7 +5,7 @@ import {catalogFor} from '../../model-data.mjs';
 const android=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),root=path.dirname(android),out=path.join(android,'app/src/main/assets/web');
 fs.mkdirSync(out,{recursive:true});
 for(const name of fs.readdirSync(path.join(android,'web')))fs.copyFileSync(path.join(android,'web',name),path.join(out,name));
-const shared=['renderer.js','render-quality.js','chat-request.js','live-identity.js','emotions.js','expressive-pose.js','speech-performance.js','desktop-interaction.js','audio.js','conversation.js','speech-segments.js','chat-protocol.js','desktop-agent.js','reply-lifetime.js','hit-region.js','visual-context.js'];
+const shared=['renderer.js','render-quality.js','chat-request.js','live-identity.js','emotions.js','expressive-pose.js','speech-performance.js','desktop-interaction.js','audio.js','conversation.js','speech-segments.js','chat-protocol.js','desktop-agent.js','reply-lifetime.js','hit-region.js','visual-context.js','client-reply.js'];
 fs.mkdirSync(path.join(out,'shared'),{recursive:true});
 for(const name of shared)fs.copyFileSync(path.join(root,'public',name),path.join(out,'shared',name));
 // Ship only the selected model and interaction lines; exclude server config and data.

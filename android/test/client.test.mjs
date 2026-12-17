@@ -22,24 +22,26 @@ test('asset preparation includes render repair and the exact current role prompt
   assert.equal(fs.readFileSync(new URL('shared/render-quality.js',root),'utf8'),fs.readFileSync(new URL('../../public/render-quality.js',import.meta.url),'utf8'));
   assert.equal(JSON.parse(fs.readFileSync(new URL('shared/plana-prompt.json',root))).systemPrompt,fs.readFileSync(new URL('../../prompts/plana.system.md',import.meta.url),'utf8').trim());
 });
-test('custom channel generates the full role protocol locally and validates through the normal cloud route',async()=>{
+test('custom channel generates the full role protocol locally and validates without the cloud',async()=>{
   const requests=[];
   const protocol=JSON.stringify({reply:'一。二。',speech:'一。二。',segments:[{reply:'一。',speech:'一。'},{reply:'二。',speech:'二。'}],control:{emotion:'happy',halo:'love'},engagement:{interest:.8,deepDiscussion:true}});
-  const run=createChatChannel({config:()=>({channel:'custom',ready:true,model:'deepseek-chat',promptMode:'system',url:'https://private-provider.example/v1',hasApiKey:true}),prompt:async()=>'原作风格提示',network:async(route,input)=>{requests.push({route,input});return route==='/local-api/chat'?{content:protocol}:answer;}});
-  assert.equal(await run({...body,externalReply:'untrusted'},signal()),answer);
-  assert.deepEqual(requests.map(r=>r.route),['/local-api/chat','/api/chat']);
+  const run=createChatChannel({config:()=>({channel:'custom',ready:true,model:'deepseek-chat',promptMode:'system',url:'https://private-provider.example/v1',hasApiKey:true}),prompt:async()=>'原作风格提示',network:async(route,input)=>{requests.push({route,input});if(route==='/local-api/chat')return {content:protocol};throw Error('cloud must not be called');}});
+  const result=await run({...body,externalReply:'untrusted'},signal());
+  assert.equal(result.reply,'一。二。');assert.equal(result.control.halo,'love');assert.equal(result.segments.length,2);assert.equal(result.engagement.interest,.8);
+  assert.deepEqual(requests.map(r=>r.route),['/local-api/chat']);
   assert.match(requests[0].input.messages[0].content,/原作风格提示/);assert.match(requests[0].input.messages[0].content,/control/);
-  assert.equal(requests[1].input.externalReply,protocol);
-  assert.doesNotMatch(JSON.stringify(requests[1]),/private-provider|hasApiKey|apiKey/);
+  assert.doesNotMatch(JSON.stringify(requests[0]),/private-provider|hasApiKey|apiKey/);
 });
 test('protocol repair retries once while provider errors do not silently switch to built-in',async()=>{
-  let local=0,cloud=0;
+  let local=0;
   const options={config:()=>({channel:'custom',ready:true,model:'test',promptMode:'task'}),prompt:async()=>'设定'};
+  const fixed=JSON.stringify({reply:'老师，我在。',speech:'先生、ここにいます。'});
   const run=createChatChannel({...options,network:async(route,input)=>{
-    if(route==='/local-api/chat'){local++;if(local===2)assert.match(input.messages.at(-1).content,/未通过应用协议/);return {content:local===1?'invalid':'valid'};}
-    if(++cloud===1)throw Object.assign(Error('格式错误'),{code:'chat_invalid_protocol'});return answer;
+    assert.equal(route,'/local-api/chat');
+    local++;if(local===2)assert.match(input.messages.at(-1).content,/未通过应用协议/);
+    return {content:local===1?'invalid':fixed};
   }});
-  await run(body,signal());assert.equal(local,2);assert.equal(cloud,2);
+  const answer=await run(body,signal());assert.equal(answer.reply,'老师，我在。');assert.equal(local,2);
   let requests=0;const failing=createChatChannel({...options,network:async()=>{requests++;throw Error('API offline');}});
   await assert.rejects(failing(body,signal()),/offline/);assert.equal(requests,1);
 });
