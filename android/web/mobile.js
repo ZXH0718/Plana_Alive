@@ -13,7 +13,7 @@ import {createReminders,parseReminder,reminderLabel} from './reminders.js';
 import {createExtras} from './extras.js';
 const $=id=>document.getElementById(id),native=window.Android,player=$('audio');
 const channelValue=name=>$(name)?.value||'cloud';
-const setChannel=(name,value)=>{const select=$(name);if(select)select.value=value||'cloud';};
+const setChannel=(name,value)=>{const select=$(name);if(select)select.value=value||'cloud';refreshPickers();};
 let state,catalog,renderer,conversation,lifetime,audio,objectURL,busy=false,connected=false,sequence=0,isOverlay=false,paused=false,feedbackId,sendEpoch=0,sendFailed=false;
 const pending=new Map();
 let settings=normalizeSettings();
@@ -127,11 +127,11 @@ function configure(){
   syncNativeSettings().catch(e=>status(e.message));
 }
 const settingControls={theme:'theme',accent:'accent',uiFont:'ui-font',reduceMotion:'reduce-motion',modelX:'model-x',modelY:'model-y',flip:'model-flip',headpat:'headpat',subtitleX:'subtitle-x',subtitleY:'subtitle-y',subtitleWidth:'subtitle-width',voice:'voice',touchVoice:'touch-voice',zoom:'zoom',font:'font',subtitles:'subtitles',subtitleLines:'subtitle-lines',subtitleSeconds:'subtitle-seconds',subtitleTail:'subtitle-tail',agentEnabled:'agent-enabled',awarenessEnabled:'awareness-enabled',windowTextEnabled:'window-text',proactiveEnabled:'proactive-enabled',proactiveVoice:'proactive-voice',awarenessPollSeconds:'poll-seconds',proactiveInterval:'check-seconds',proactiveCooldown:'cooldown-seconds',clickEffect:'click-effect',dragEffect:'drag-effect',startupAnimation:'startup-animation',standbyEnabled:'standby-enabled',standbyMinutes:'standby-minutes',remindersEnabled:'reminders-enabled',visionEnabled:'vision-enabled',visionInterval:'vision-interval'};
-function applySettings(){localStorage.setItem('settings',JSON.stringify(settings));document.documentElement.style.setProperty('--subtitle',settings.font+'px');document.documentElement.style.setProperty('--subtitle-lines',String(settings.subtitleLines));for(const [key,id]of Object.entries(settingControls)){if(typeof settings[key]==='boolean')$(id).checked=settings[key];else $(id).value=settings[key];}document.documentElement.dataset.theme=settings.theme;document.documentElement.dataset.accent=settings.accent;document.documentElement.dataset.reduceMotion=String(settings.reduceMotion);document.documentElement.style.setProperty('--ui-font',settings.uiFont+'px');for(const [key,css]of [['subtitleX','--subtitle-x'],['subtitleY','--subtitle-y'],['subtitleWidth','--subtitle-width']])document.documentElement.style.setProperty(css,settings[key]+'%');if(state)pose({zoom:settings.zoom,x:settings.modelX,y:settings.modelY,flip:settings.flip});renderer?.desktop.configure({headpat:settings.headpat,mouseTracking:false,clickThrough:false});lifetime?.refreshSubtitle();extras?.update();}
+function applySettings(){localStorage.setItem('settings',JSON.stringify(settings));document.documentElement.style.setProperty('--subtitle',settings.font+'px');document.documentElement.style.setProperty('--subtitle-lines',String(settings.subtitleLines));for(const [key,id]of Object.entries(settingControls)){if(typeof settings[key]==='boolean')$(id).checked=settings[key];else $(id).value=settings[key];}document.documentElement.dataset.theme=settings.theme;document.documentElement.dataset.accent=settings.accent;document.documentElement.dataset.reduceMotion=String(settings.reduceMotion);document.documentElement.style.setProperty('--ui-font',settings.uiFont+'px');for(const [key,css]of [['subtitleX','--subtitle-x'],['subtitleY','--subtitle-y'],['subtitleWidth','--subtitle-width']])document.documentElement.style.setProperty(css,settings[key]+'%');if(state)pose({zoom:settings.zoom,x:settings.modelX,y:settings.modelY,flip:settings.flip});renderer?.desktop.configure({headpat:settings.headpat,mouseTracking:false,clickThrough:false});lifetime?.refreshSubtitle();extras?.update();refreshPickers();}
 function syncNativeSettings(){return network('/local/device/settings',{agentEnabled:settings.agentEnabled,awarenessEnabled:settings.awarenessEnabled,windowTextEnabled:settings.windowTextEnabled,visionEnabled:settings.visionEnabled,visionInterval:settings.visionInterval,awarenessPausedUntil:proactive?.pausedUntil||0});}
 function pauseAwareness(){proactive.pause(30);agent.clearMemory();observation=null;syncNativeSettings().catch(e=>status(e.message));}
 function whenVisible(signal){signal.throwIfAborted();if(!backgrounded)return Promise.resolve();return new Promise((resolve,reject)=>{const finish=()=>{signal.removeEventListener('abort',abort);resumeWaiters=resumeWaiters.filter(f=>f!==finish);signal.aborted?reject(new DOMException('已停止','AbortError')):resolve();};const abort=()=>finish();resumeWaiters.push(finish);signal.addEventListener('abort',abort,{once:true});});}
-function syncModelSelect(selectId,inputId){const select=$(selectId),input=$(inputId);if(!select||!input)return;const value=input.value.trim();if(value&&!Array.from(select.options).some(o=>o.value===value))select.append(new Option(value,value));select.value=value;}
+function syncModelSelect(selectId,inputId){const select=$(selectId),input=$(inputId);if(!select||!input)return;const value=input.value.trim();if(value&&!Array.from(select.options).some(o=>o.value===value))select.append(new Option(value,value));select.value=value;refreshPickers();}
 function renderApi(value){apiConfig=value;setChannel('api-channel',value.channel);$('api-url').value=value.url||'';$('api-model').value=value.model||'';syncModelSelect('api-model-select','api-model');$('api-mode').value=value.promptMode||'system';$('api-key').value='';$('api-key').placeholder=value.hasApiKey?'已保存，留空保留':'可选';}
 async function saveApi(clear=false){
   if(savingApi)return;savingApi=true;for(const button of $('api-form').querySelectorAll('button'))button.disabled=true;
@@ -165,11 +165,36 @@ async function loadModels(route,{url,key,statusId,listId,selectId,inputId,label}
     const result=await network(route,{...(url&&url.trim()?{url:url.trim()}:{}),...(key?{apiKey:key}:{})});
     const models=Array.isArray(result.models)?result.models:[];
     if(list)list.replaceChildren(...models.map(id=>{const option=document.createElement('option');option.value=id;return option;}));
-    if(select){select.replaceChildren(new Option('选择模型',''));for(const id of models)select.append(new Option(id,id));const current=input.value.trim();if(current&&!models.includes(current))select.append(new Option(current,current));select.value=current;select.onchange=()=>{if(select.value)input.value=select.value;};}
+    if(select){select.replaceChildren(new Option('选择模型',''));for(const id of models)select.append(new Option(id,id));const current=input.value.trim();if(current&&!models.includes(current))select.append(new Option(current,current));select.value=current;select.onchange=()=>{if(select.value)input.value=select.value;};refreshPickers();}
     if(!models.length){status.textContent=label+'没有返回可用模型';return;}
     status.textContent=`已获取 ${models.length} 个模型，请在下拉框中选择或直接输入`;
     if(!input.value.trim()&&models.length===1){input.value=models[0];if(select)select.value=models[0];}
   }catch(error){status.textContent=error.message;}
+}
+const modelLoaders={
+  'api-model-select':()=>loadModels('/local-api/models',{url:$('api-url').value,key:$('api-key').value,statusId:'api-status',selectId:'api-model-select',inputId:'api-model',label:'文本通道'}),
+  'vision-model-select':()=>loadModels('/local-api/vision/models',{url:$('vision-url').value,key:$('vision-key').value,statusId:'vision-status',selectId:'vision-model-select',inputId:'vision-model',label:'视觉通道'}),
+  'speech-model-select':()=>loadModels('/local-api/speech/models',{url:$('speech-url').value,key:$('speech-key').value,statusId:'speech-status',selectId:'speech-model-select',inputId:'speech-model',label:'语音通道'})
+};
+const pickerSelected=select=>select.options[select.selectedIndex]?.textContent||'';
+function refreshPickers(){for(const select of document.querySelectorAll('select.pick-native')){const button=select.nextElementSibling;if(button?.classList.contains('pick-toggle'))button.textContent=pickerSelected(select)||'请选择';}}
+function renderPickerList(){
+  const select=$($('picker').dataset.select),list=$('picker-list');list.replaceChildren();
+  if(!select||!select.options.length){const p=document.createElement('p');p.className='hint';p.textContent='暂无可选项';list.append(p);return;}
+  for(const option of select.options){
+    const button=document.createElement('button');button.type='button';button.setAttribute('role','option');button.setAttribute('aria-selected',String(option.value===select.value));button.textContent=option.textContent||option.value;
+    button.onclick=()=>{select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));$('picker').close();refreshPickers();};
+    list.append(button);
+  }
+}
+async function openPicker(select){
+  const dialog=$('picker');dialog.dataset.select=select.id;$('picker-title').textContent=select.closest('label')?.firstChild?.textContent?.trim()||'请选择';
+  if(select.options.length<=1&&modelLoaders[select.id]){const list=$('picker-list');list.replaceChildren();const p=document.createElement('p');p.className='hint';p.textContent='正在获取模型列表…';list.append(p);dialog.showModal();try{await modelLoaders[select.id]();}catch{}renderPickerList();return;}
+  renderPickerList();dialog.showModal();
+}
+function enhanceSelects(){
+  for(const select of document.querySelectorAll('dialog select')){if(select.classList.contains('pick-native'))continue;select.classList.add('pick-native');const button=document.createElement('button');button.type='button';button.className='pick-toggle';button.setAttribute('aria-haspopup','listbox');button.onclick=()=>openPicker(select);select.after(button);}
+  $('picker-close').onclick=()=>$('picker').close();refreshPickers();
 }
 function renderVision(value){
   visionConfig=value;$('vision-url').value=value.url||'';$('vision-model').value=value.model||'';syncModelSelect('vision-model-select','vision-model');$('vision-key').value='';
@@ -244,8 +269,6 @@ function installExtraControls(){
   $('vision-models-load').onclick=()=>loadModels('/local-api/vision/models',{url:$('vision-url').value,key:$('vision-key').value,statusId:'vision-status',listId:'vision-models',selectId:'vision-model-select',inputId:'vision-model',label:'视觉通道'});
   $('speech-form').onsubmit=event=>{event.preventDefault();saveSpeech();};$('speech-clear').onclick=()=>saveSpeech(true);
   $('speech-models-load').onclick=()=>loadModels('/local-api/speech/models',{url:$('speech-url').value,key:$('speech-key').value,statusId:'speech-status',listId:'speech-models',selectId:'speech-model-select',inputId:'speech-model',label:'语音通道'});
-  $('speech-model-select').onpointerdown=()=>{if($('speech-model-select').options.length<=1)loadModels('/local-api/speech/models',{url:$('speech-url').value,key:$('speech-key').value,statusId:'speech-status',listId:'speech-models',selectId:'speech-model-select',inputId:'speech-model',label:'语音通道'});};
-  $('vision-model-select').onpointerdown=()=>{if($('vision-model-select').options.length<=1)loadModels('/local-api/vision/models',{url:$('vision-url').value,key:$('vision-key').value,statusId:'vision-status',listId:'vision-models',selectId:'vision-model-select',inputId:'vision-model',label:'视觉通道'});};
   $('speech-channel').onchange=switchSpeechChannel;
   $('update-check').onclick=checkUpdate;$('update-install').onclick=installUpdate;
   $('logs-export').onclick=()=>command('export-logs');$('logs-share').onclick=()=>command('share-logs');
@@ -304,7 +327,6 @@ function installControls(){
   $('pause-awareness').onclick=pauseAwareness;$('resume-awareness').onclick=()=>{proactive.resume();syncNativeSettings().catch(e=>status(e.message));};
   $('api-form').onsubmit=event=>{event.preventDefault();saveApi();};$('api-clear').onclick=()=>saveApi(true);$('api-test').onclick=testApi;
   $('api-models-load').onclick=()=>loadModels('/local-api/models',{url:$('api-url').value,key:$('api-key').value,statusId:'api-status',listId:'api-models',selectId:'api-model-select',inputId:'api-model',label:'文本通道'});
-  $('api-model-select').onpointerdown=()=>{if($('api-model-select').options.length<=1)loadModels('/local-api/models',{url:$('api-url').value,key:$('api-key').value,statusId:'api-status',listId:'api-models',selectId:'api-model-select',inputId:'api-model',label:'文本通道'});};
   $('api-channel').onchange=switchApiChannel;
   $('pet').onclick=()=>renderer.action('pat');$('stop').onclick=()=>{sendEpoch++;halt();busy=false;$('send').disabled=false;};$('reconnect').onclick=connect;
   $('history-open').onclick=()=>{$('settings').close();$('history').showModal();};$('history-close').onclick=()=>{$('history').close();command('focus',{value:false});};
@@ -314,7 +336,7 @@ function installControls(){
   document.documentElement.style.setProperty('--subtitle',settings.font+'px');
   $('feedback').onsubmit=async event=>{
     event.preventDefault();const button=event.submitter;button.disabled=true;
-    try{feedbackId??=crypto.randomUUID();const result=await network('/api/feedback',{requestId:feedbackId,category:$('feedback-category').value,title:$('feedback-title').value.trim(),content:$('feedback-content').value.trim(),appVersion:'android-0.3.7'});$('feedback-status').textContent='反馈已收到 · '+result.id;$('feedback').reset();feedbackId=null;}
+    try{feedbackId??=crypto.randomUUID();const result=await network('/api/feedback',{requestId:feedbackId,category:$('feedback-category').value,title:$('feedback-title').value.trim(),content:$('feedback-content').value.trim(),appVersion:'android-0.3.8'});$('feedback-status').textContent='反馈已收到 · '+result.id;$('feedback').reset();feedbackId=null;}
     catch(error){$('feedback-status').textContent=error.message;}finally{button.disabled=false;}
   };
 }
@@ -391,7 +413,7 @@ async function boot(){
         return true;
       },onError:()=>diagnostic('proactive_failed',{errorType:'RequestError'})});
     document.addEventListener('pointerdown',()=>{proactive.touch();extras?.touch();},{passive:true});$('message').addEventListener('input',()=>{proactive.touch();extras?.touch();});
-    $('bubble').hidden=false;renderer.update(state,catalog);installControls();installExtraControls();touchControls();applySettings();
+    $('bubble').hidden=false;renderer.update(state,catalog);installControls();installExtraControls();enhanceSelects();touchControls();applySettings();setInterval(refreshPickers,400);
     await syncNativeSettings();renderApi(await network('/local-api/settings'));
     try{renderVision(await network('/local-api/vision'));renderSpeech(await network('/local-api/speech'));}catch(error){status(error.message);}
     setInterval(()=>{
