@@ -12,8 +12,8 @@ import {createMobileAgent} from './mobile-agent.js';
 import {createReminders,parseReminder,reminderLabel} from './reminders.js';
 import {createExtras} from './extras.js';
 const $=id=>document.getElementById(id),native=window.Android,player=$('audio');
-const channelValue=name=>document.querySelector(`input[name="${name}"]:checked`)?.value||'cloud';
-const setChannel=(name,value)=>{for(const input of document.querySelectorAll(`input[name="${name}"]`))input.checked=input.value===value;};
+const channelValue=name=>$(name)?.value||'cloud';
+const setChannel=(name,value)=>{const select=$(name);if(select)select.value=value||'cloud';};
 let state,catalog,renderer,conversation,lifetime,audio,objectURL,busy=false,connected=false,sequence=0,isOverlay=false,paused=false,feedbackId,sendEpoch=0,sendFailed=false;
 const pending=new Map();
 let settings=normalizeSettings();
@@ -158,13 +158,13 @@ async function testApi(){
   finally{clearTimeout(timer);for(const button of form.querySelectorAll('button'))button.disabled=false;}
 }
 async function loadModels(route,{url,key,statusId,listId,selectId,inputId,label}){
-  const status=$(statusId),list=$(listId),input=$(inputId),select=selectId?$(selectId):null;if(!status||!list)return;
+  const status=$(statusId),list=listId?$(listId):null,input=$(inputId),select=selectId?$(selectId):null;if(!status||!input)return;
   status.textContent='正在获取模型列表…';
   try{
     if(!url||!url.trim())throw new Error('请先填写接口地址');
     const result=await network(route,{...(url&&url.trim()?{url:url.trim()}:{}),...(key?{apiKey:key}:{})});
     const models=Array.isArray(result.models)?result.models:[];
-    list.replaceChildren(...models.map(id=>{const option=document.createElement('option');option.value=id;return option;}));
+    if(list)list.replaceChildren(...models.map(id=>{const option=document.createElement('option');option.value=id;return option;}));
     if(select){select.replaceChildren(new Option('选择模型',''));for(const id of models)select.append(new Option(id,id));const current=input.value.trim();if(current&&!models.includes(current))select.append(new Option(current,current));select.value=current;select.onchange=()=>{if(select.value)input.value=select.value;};}
     if(!models.length){status.textContent=label+'没有返回可用模型';return;}
     status.textContent=`已获取 ${models.length} 个模型，请在下拉框中选择或直接输入`;
@@ -244,7 +244,9 @@ function installExtraControls(){
   $('vision-models-load').onclick=()=>loadModels('/local-api/vision/models',{url:$('vision-url').value,key:$('vision-key').value,statusId:'vision-status',listId:'vision-models',selectId:'vision-model-select',inputId:'vision-model',label:'视觉通道'});
   $('speech-form').onsubmit=event=>{event.preventDefault();saveSpeech();};$('speech-clear').onclick=()=>saveSpeech(true);
   $('speech-models-load').onclick=()=>loadModels('/local-api/speech/models',{url:$('speech-url').value,key:$('speech-key').value,statusId:'speech-status',listId:'speech-models',selectId:'speech-model-select',inputId:'speech-model',label:'语音通道'});
-  for(const input of document.querySelectorAll('input[name="speech-channel"]'))input.onchange=switchSpeechChannel;
+  $('speech-model-select').onpointerdown=()=>{if($('speech-model-select').options.length<=1)loadModels('/local-api/speech/models',{url:$('speech-url').value,key:$('speech-key').value,statusId:'speech-status',listId:'speech-models',selectId:'speech-model-select',inputId:'speech-model',label:'语音通道'});};
+  $('vision-model-select').onpointerdown=()=>{if($('vision-model-select').options.length<=1)loadModels('/local-api/vision/models',{url:$('vision-url').value,key:$('vision-key').value,statusId:'vision-status',listId:'vision-models',selectId:'vision-model-select',inputId:'vision-model',label:'视觉通道'});};
+  $('speech-channel').onchange=switchSpeechChannel;
   $('update-check').onclick=checkUpdate;$('update-install').onclick=installUpdate;
   $('logs-export').onclick=()=>command('export-logs');$('logs-share').onclick=()=>command('share-logs');
   $('auto-start').onchange=()=>command('autostart',{value:$('auto-start').checked});
@@ -302,7 +304,8 @@ function installControls(){
   $('pause-awareness').onclick=pauseAwareness;$('resume-awareness').onclick=()=>{proactive.resume();syncNativeSettings().catch(e=>status(e.message));};
   $('api-form').onsubmit=event=>{event.preventDefault();saveApi();};$('api-clear').onclick=()=>saveApi(true);$('api-test').onclick=testApi;
   $('api-models-load').onclick=()=>loadModels('/local-api/models',{url:$('api-url').value,key:$('api-key').value,statusId:'api-status',listId:'api-models',selectId:'api-model-select',inputId:'api-model',label:'文本通道'});
-  for(const input of document.querySelectorAll('input[name="api-channel"]'))input.onchange=switchApiChannel;
+  $('api-model-select').onpointerdown=()=>{if($('api-model-select').options.length<=1)loadModels('/local-api/models',{url:$('api-url').value,key:$('api-key').value,statusId:'api-status',listId:'api-models',selectId:'api-model-select',inputId:'api-model',label:'文本通道'});};
+  $('api-channel').onchange=switchApiChannel;
   $('pet').onclick=()=>renderer.action('pat');$('stop').onclick=()=>{sendEpoch++;halt();busy=false;$('send').disabled=false;};$('reconnect').onclick=connect;
   $('history-open').onclick=()=>{$('settings').close();$('history').showModal();};$('history-close').onclick=()=>{$('history').close();command('focus',{value:false});};
   $('history-clear').onclick=()=>{halt();conversation.clear();$('chat-log').replaceChildren();};
@@ -311,7 +314,7 @@ function installControls(){
   document.documentElement.style.setProperty('--subtitle',settings.font+'px');
   $('feedback').onsubmit=async event=>{
     event.preventDefault();const button=event.submitter;button.disabled=true;
-    try{feedbackId??=crypto.randomUUID();const result=await network('/api/feedback',{requestId:feedbackId,category:$('feedback-category').value,title:$('feedback-title').value.trim(),content:$('feedback-content').value.trim(),appVersion:'android-0.3.6'});$('feedback-status').textContent='反馈已收到 · '+result.id;$('feedback').reset();feedbackId=null;}
+    try{feedbackId??=crypto.randomUUID();const result=await network('/api/feedback',{requestId:feedbackId,category:$('feedback-category').value,title:$('feedback-title').value.trim(),content:$('feedback-content').value.trim(),appVersion:'android-0.3.7'});$('feedback-status').textContent='反馈已收到 · '+result.id;$('feedback').reset();feedbackId=null;}
     catch(error){$('feedback-status').textContent=error.message;}finally{button.disabled=false;}
   };
 }
