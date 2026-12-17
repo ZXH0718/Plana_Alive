@@ -25,7 +25,7 @@ app.whenReady().then(async()=>{
    else if(route==='/local-api/chat')value={content:JSON.stringify({reply:'老师，您好。今天也请多关照。',speech:'先生、こんにちは。今日もよろしくお願いします。',control:{emotion:'happy',intensity:.6,halo:'love',actions:['blink']},tools:[],quiet:false})};
    else if(route==='/local-api/vision')value={channel:'cloud',url:'',model:'',hasApiKey:false,ready:false};
    else if(route==='/local-api/speech')value={channel:'cloud',mode:'openai',url:'',model:'',voice:'',speed:1,referenceAudio:'',referenceText:'',referenceLanguage:'ja',textLanguage:'ja',hasApiKey:false,ready:false};
-   else if(route==='/local/device/state')value={autoStart:false,version:'0.3.4'};
+   else if(route==='/local/device/state')value={autoStart:false,version:'0.3.5'};
    else if(route==='/local/device/update/check')value={available:false,message:'已是最新版本'};
    else if(route==='/local/device/speech')value={audio:wav.toString('base64')};
    else if(route==='/api/chat'){if(delayChat)await new Promise(r=>setTimeout(r,1200));if(failChat)error='测试连接失败';else value={reply:'老师，您好。今天也请多关照。',speech:'先生、こんにちは。今日もよろしくお願いします。',segments:[{reply:'老师，您好。',speech:'先生、こんにちは。'},{reply:'今天也请多关照。',speech:'今日もよろしくお願いします。'}],control:{emotion:'happy',intensity:.6,halo:'love',sweat:.4,actions:['blink']}};}
@@ -55,9 +55,9 @@ app.whenReady().then(async()=>{
   await until('!document.getElementById("bubble").classList.contains("visible")');
   console.log('PASS: rendered character; compact chat auto-hides; paired subtitles and two audible segments without artificial gap; subtitle expires; mouth controls remain local');
   await run(`document.getElementById('settings-open').click();document.getElementById('feedback-title').value='安卓反馈';document.getElementById('feedback-content').value='测试反馈';document.getElementById('feedback').requestSubmit(document.querySelector('#feedback button'));`);
-  await until('document.getElementById("feedback-status").textContent.includes("反馈已收到")');assert.equal(feedback.appVersion,'android-0.3.4');assert.equal(feedback.content,'测试反馈');
+  await until('document.getElementById("feedback-status").textContent.includes("反馈已收到")');assert.equal(feedback.appVersion,'android-0.3.5');assert.equal(feedback.content,'测试反馈');
   await run(`document.getElementById('logs-note').value='无声时上传';document.getElementById('logs-upload').click();`);
-  await until('document.getElementById("logs-status").textContent.includes("日志已上传")');assert.equal(uploadedLogs.appVersion,'android-0.3.4');assert.equal(uploadedLogs.note,'无声时上传');assert.equal(uploadedLogs.events[0].event,'app_start');
+  await until('document.getElementById("logs-status").textContent.includes("日志已上传")');assert.equal(uploadedLogs.appVersion,'android-0.3.5');assert.equal(uploadedLogs.note,'无声时上传');assert.equal(uploadedLogs.events[0].event,'app_start');
   logLimited=true;await run('document.getElementById("logs-upload").click()');await until('document.getElementById("logs-status").textContent.includes("每小时最多 15 次")');
   assert.equal(await run('document.getElementById("logs-upload").disabled'),false);
   await run(`document.getElementById('settings-close').click();mobileMode(true);document.getElementById('overlay-menu').click();document.getElementById('locked').click();document.getElementById('settings-close').click();`);
@@ -85,7 +85,7 @@ app.whenReady().then(async()=>{
   console.log('PASS: feedback, overlay controls, cancellation preserves input, late callback ignored, failed request preserves input; no uncaught renderer errors');
   failChat=false;window.setContentSize(390,844);await run('mobileMode(false)');
   await run(`document.getElementById('settings-open').click();document.getElementById('voice').checked=false;document.getElementById('voice').dispatchEvent(new Event('change'));
-    document.getElementById('api-channel').value='custom';document.getElementById('api-url').value='https://fixture.example/v1';document.getElementById('api-model').value='deepseek-chat';document.getElementById('api-key').value='synthetic-test-key';document.getElementById('api-form').requestSubmit(document.querySelector('#api-form button'));`);
+    document.querySelector('input[name="api-channel"][value="custom"]').checked=true;document.getElementById('api-url').value='https://fixture.example/v1';document.getElementById('api-model').value='deepseek-chat';document.getElementById('api-key').value='synthetic-test-key';document.getElementById('api-form').requestSubmit(document.querySelector('#api-form button'));`);
   await until('document.getElementById("api-status").textContent.includes("已保存")&&mobileDiagnostics().connected');
   assert.equal(await run('document.getElementById("api-key").value'),'');
   await run(`document.querySelector('[data-page="connection"]').click()`);

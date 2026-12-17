@@ -58,6 +58,12 @@ final class CustomApi {
     }
     synchronized JSONObject save(JSONObject patch)throws Exception {
         java.util.Iterator<String> keys=patch.keys();while(keys.hasNext())if(!java.util.Arrays.asList("channel","url","model","promptMode","apiKey").contains(keys.next()))throw new IOException("自定义 API 设置无效");
+        if(patch.length()==1&&patch.has("channel")){
+            String channel=field(patch,"channel",64);
+            if(!channel.equals("cloud")&&!channel.equals("custom"))throw new IOException("通道无效");
+            if(!prefs.edit().putString("channel",channel).commit())throw new IOException("配置保存失败");
+            return visible();
+        }
         JSONObject next=visible();for(String name:new String[]{"channel","url","model","promptMode"})if(patch.has(name))next.put(name,field(patch,name,2048));
         String channel=next.getString("channel"),url=next.getString("url"),model=next.getString("model"),mode=next.getString("promptMode");
         if(!java.util.Arrays.asList("cloud","custom").contains(channel)||!java.util.Arrays.asList("system","task").contains(mode))throw new IOException("通道或提示模式无效");

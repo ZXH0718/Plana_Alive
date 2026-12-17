@@ -64,6 +64,12 @@ final class SpeechApi {
     }
     synchronized JSONObject save(JSONObject patch)throws Exception {
         java.util.Iterator<String> keys=patch.keys();while(keys.hasNext())if(!java.util.Arrays.asList("channel","mode","url","model","voice","speed","referenceAudio","referenceText","referenceLanguage","textLanguage","apiKey").contains(keys.next()))throw new IOException("语音通道设置无效");
+        if(patch.length()==1&&patch.has("channel")){
+            String channel=field(patch,"channel",64);
+            if(!channel.equals("cloud")&&!channel.equals("custom"))throw new IOException("通道无效");
+            if(!prefs.edit().putString("channel",channel).commit())throw new IOException("语音通道保存失败");
+            return visible();
+        }
         JSONObject next=visible();
         for(String name:new String[]{"channel","mode","url","model","voice","speed","referenceAudio","referenceText","referenceLanguage","textLanguage"})if(patch.has(name))next.put(name,field(patch,name,name.equals("referenceAudio")?2048:name.equals("referenceText")?4000:200));
         String channel=next.getString("channel"),mode=next.getString("mode"),url=next.getString("url");

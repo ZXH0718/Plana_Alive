@@ -12,6 +12,8 @@ import {createMobileAgent} from './mobile-agent.js';
 import {createReminders,parseReminder,reminderLabel} from './reminders.js';
 import {createExtras} from './extras.js';
 const $=id=>document.getElementById(id),native=window.Android,player=$('audio');
+const channelValue=name=>document.querySelector(`input[name="${name}"]:checked`)?.value||'cloud';
+const setChannel=(name,value)=>{for(const input of document.querySelectorAll(`input[name="${name}"]`))input.checked=input.value===value;};
 let state,catalog,renderer,conversation,lifetime,audio,objectURL,busy=false,connected=false,sequence=0,isOverlay=false,paused=false,feedbackId,sendEpoch=0,sendFailed=false;
 const pending=new Map();
 let settings=normalizeSettings();
@@ -130,12 +132,12 @@ function syncNativeSettings(){return network('/local/device/settings',{agentEnab
 function pauseAwareness(){proactive.pause(30);agent.clearMemory();observation=null;syncNativeSettings().catch(e=>status(e.message));}
 function whenVisible(signal){signal.throwIfAborted();if(!backgrounded)return Promise.resolve();return new Promise((resolve,reject)=>{const finish=()=>{signal.removeEventListener('abort',abort);resumeWaiters=resumeWaiters.filter(f=>f!==finish);signal.aborted?reject(new DOMException('已停止','AbortError')):resolve();};const abort=()=>finish();resumeWaiters.push(finish);signal.addEventListener('abort',abort,{once:true});});}
 function syncModelSelect(selectId,inputId){const select=$(selectId),input=$(inputId);if(!select||!input)return;const value=input.value.trim();if(value&&!Array.from(select.options).some(o=>o.value===value))select.append(new Option(value,value));select.value=value;}
-function renderApi(value){apiConfig=value;$('api-channel').value=value.channel;$('api-url').value=value.url||'';$('api-model').value=value.model||'';syncModelSelect('api-model-select','api-model');$('api-mode').value=value.promptMode||'system';$('api-key').value='';$('api-key').placeholder=value.hasApiKey?'已保存，留空保留':'可选';}
+function renderApi(value){apiConfig=value;setChannel('api-channel',value.channel);$('api-url').value=value.url||'';$('api-model').value=value.model||'';syncModelSelect('api-model-select','api-model');$('api-mode').value=value.promptMode||'system';$('api-key').value='';$('api-key').placeholder=value.hasApiKey?'已保存，留空保留':'可选';}
 async function saveApi(clear=false){
   if(savingApi)return;savingApi=true;for(const button of $('api-form').querySelectorAll('button'))button.disabled=true;
   sendEpoch++;halt();proactive.interrupt();busy=false;activeProactive=false;$('send').disabled=false;
   const key=$('api-key').value;
-  const patch=clear?{apiKey:''}:{channel:$('api-channel').value,url:$('api-url').value.trim(),model:$('api-model').value.trim(),promptMode:$('api-mode').value,...(key?{apiKey:key}:{})};
+  const patch=clear?{apiKey:''}:{channel:channelValue('api-channel'),url:$('api-url').value.trim(),model:$('api-model').value.trim(),promptMode:$('api-mode').value,...(key?{apiKey:key}:{})};
   $('api-status').textContent='正在保存…';
   try{const saved=await network('/local-api/settings',patch);renderApi(saved);$('api-status').textContent=saved.channel==='custom'&&!saved.ready?'已切换为“我的 API”，请填写接口地址和模型后保存。':'已保存；Key 仅保存在本机。';if(saved.channel!=='custom'||saved.ready)await connect();}catch(error){$('api-status').textContent=error.message;}finally{savingApi=false;for(const button of $('api-form').querySelectorAll('button'))button.disabled=false;}
 }
@@ -144,7 +146,7 @@ async function testApi(){
   for(const button of form.querySelectorAll('button'))button.disabled=true;status.textContent='正在测试连接…';
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
   try{
-    if($('api-channel').value!=='custom')throw new Error('请先把通道切换为“我的 API”并保存');
+    if(channelValue('api-channel')!=='custom')throw new Error('请先把通道切换为“我的 API”并保存');
     const result=await network('/local-api/chat',{model:$('api-model').value.trim(),messages:[{role:'user',content:'只回复 OK'}],max_tokens:8,stream:false,temperature:0},controller.signal);
     status.textContent='连接成功：'+String(result.content||'').trim().slice(0,40);
   }catch(error){status.textContent='连接失败：'+(error.name==='AbortError'?'请求超时':error.message);}
@@ -176,7 +178,7 @@ async function saveVision(clear=false){
   catch(error){$('vision-status').textContent=error.message;}
 }
 function renderSpeech(value){
-  speechConfig=value;$('speech-channel').value=value.channel||'cloud';$('speech-mode').value=value.mode||'openai';
+  speechConfig=value;setChannel('speech-channel',value.channel||'cloud');$('speech-mode').value=value.mode||'openai';
   $('speech-url').value=value.url||'';$('speech-model').value=value.model||'';syncModelSelect('speech-model-select','speech-model');$('speech-voice').value=value.voice||'';
   $('speech-speed').value=value.speed||'1';$('speech-ref-audio').value=value.referenceAudio||'';
   $('speech-ref-text').value=value.referenceText||'';$('speech-ref-lang').value=value.referenceLanguage||'ja';
@@ -186,10 +188,20 @@ function renderSpeech(value){
 }
 async function saveSpeech(clear=false){
   const key=$('speech-key').value;
-  const patch=clear?{apiKey:''}:{channel:$('speech-channel').value,mode:$('speech-mode').value,url:$('speech-url').value.trim(),model:$('speech-model').value.trim(),voice:$('speech-voice').value.trim(),speed:$('speech-speed').value,referenceAudio:$('speech-ref-audio').value.trim(),referenceText:$('speech-ref-text').value.trim(),referenceLanguage:$('speech-ref-lang').value,textLanguage:$('speech-text-lang').value,...(key?{apiKey:key}:{})};
+  const patch=clear?{apiKey:''}:{channel:channelValue('speech-channel'),mode:$('speech-mode').value,url:$('speech-url').value.trim(),model:$('speech-model').value.trim(),voice:$('speech-voice').value.trim(),speed:$('speech-speed').value,referenceAudio:$('speech-ref-audio').value.trim(),referenceText:$('speech-ref-text').value.trim(),referenceLanguage:$('speech-ref-lang').value,textLanguage:$('speech-text-lang').value,...(key?{apiKey:key}:{})};
   $('speech-status').textContent='正在保存…';
   try{const saved=await network('/local-api/speech',patch);renderSpeech(saved);$('speech-status').textContent=saved.channel==='custom'&&!saved.ready?'已切换为“我的语音 API”，请填写接口地址和必需项后保存。':'已保存';}
   catch(error){$('speech-status').textContent=error.message;}
+}
+async function switchApiChannel(){
+  const channel=channelValue('api-channel');$('api-status').textContent='正在切换通道…';
+  try{const saved=await network('/local-api/settings',{channel});renderApi(saved);$('api-status').textContent=channel==='cloud'?'已切换为“内置服务器”。':saved.ready?'已切换为“我的 API”。':'已切换为“我的 API”，请填写接口地址和模型后保存。';if(channel==='cloud')await connect();}
+  catch(error){$('api-status').textContent='切换失败：'+error.message;renderApi(apiConfig);}
+}
+async function switchSpeechChannel(){
+  const channel=channelValue('speech-channel');$('speech-status').textContent='正在切换通道…';
+  try{const saved=await network('/local-api/speech',{channel});renderSpeech(saved);$('speech-status').textContent=channel==='cloud'?'已切换为“内置云端”。':saved.ready?'已切换为“我的语音 API”。':'已切换为“我的语音 API”，请填写接口地址和必需项后保存。';}
+  catch(error){$('speech-status').textContent='切换失败：'+error.message;renderSpeech(speechConfig);}
 }
 function renderUpdate(result){
   if(!result||!result.available){$('update-status').textContent=result?.message||'已是最新版本';$('update-install').hidden=true;return;}
@@ -226,7 +238,7 @@ function installExtraControls(){
   $('vision-models-load').onclick=()=>loadModels('/local-api/vision/models',{url:$('vision-url').value,key:$('vision-key').value,statusId:'vision-status',listId:'vision-models',selectId:'vision-model-select',inputId:'vision-model',label:'视觉通道'});
   $('speech-form').onsubmit=event=>{event.preventDefault();saveSpeech();};$('speech-clear').onclick=()=>saveSpeech(true);
   $('speech-models-load').onclick=()=>loadModels('/local-api/speech/models',{url:$('speech-url').value,key:$('speech-key').value,statusId:'speech-status',listId:'speech-models',selectId:'speech-model-select',inputId:'speech-model',label:'语音通道'});
-  $('speech-channel').onchange=()=>saveSpeech();
+  for(const input of document.querySelectorAll('input[name="speech-channel"]'))input.onchange=switchSpeechChannel;
   $('update-check').onclick=checkUpdate;$('update-install').onclick=installUpdate;
   $('logs-export').onclick=()=>command('export-logs');$('logs-share').onclick=()=>command('share-logs');
   $('auto-start').onchange=()=>command('autostart',{value:$('auto-start').checked});
@@ -284,7 +296,7 @@ function installControls(){
   $('pause-awareness').onclick=pauseAwareness;$('resume-awareness').onclick=()=>{proactive.resume();syncNativeSettings().catch(e=>status(e.message));};
   $('api-form').onsubmit=event=>{event.preventDefault();saveApi();};$('api-clear').onclick=()=>saveApi(true);$('api-test').onclick=testApi;
   $('api-models-load').onclick=()=>loadModels('/local-api/models',{url:$('api-url').value,key:$('api-key').value,statusId:'api-status',listId:'api-models',selectId:'api-model-select',inputId:'api-model',label:'文本通道'});
-  $('api-channel').onchange=()=>saveApi();
+  for(const input of document.querySelectorAll('input[name="api-channel"]'))input.onchange=switchApiChannel;
   $('pet').onclick=()=>renderer.action('pat');$('stop').onclick=()=>{sendEpoch++;halt();busy=false;$('send').disabled=false;};$('reconnect').onclick=connect;
   $('history-open').onclick=()=>{$('settings').close();$('history').showModal();};$('history-close').onclick=()=>{$('history').close();command('focus',{value:false});};
   $('history-clear').onclick=()=>{halt();conversation.clear();$('chat-log').replaceChildren();};
@@ -293,7 +305,7 @@ function installControls(){
   document.documentElement.style.setProperty('--subtitle',settings.font+'px');
   $('feedback').onsubmit=async event=>{
     event.preventDefault();const button=event.submitter;button.disabled=true;
-    try{feedbackId??=crypto.randomUUID();const result=await network('/api/feedback',{requestId:feedbackId,category:$('feedback-category').value,title:$('feedback-title').value.trim(),content:$('feedback-content').value.trim(),appVersion:'android-0.3.4'});$('feedback-status').textContent='反馈已收到 · '+result.id;$('feedback').reset();feedbackId=null;}
+    try{feedbackId??=crypto.randomUUID();const result=await network('/api/feedback',{requestId:feedbackId,category:$('feedback-category').value,title:$('feedback-title').value.trim(),content:$('feedback-content').value.trim(),appVersion:'android-0.3.5'});$('feedback-status').textContent='反馈已收到 · '+result.id;$('feedback').reset();feedbackId=null;}
     catch(error){$('feedback-status').textContent=error.message;}finally{button.disabled=false;}
   };
 }
