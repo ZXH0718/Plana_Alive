@@ -98,7 +98,7 @@ final class CustomApi {
         if(!token.isEmpty())c.setRequestProperty("Authorization","Bearer "+token);return c;
     }
     JSONObject complete(HttpURLConnection c,JSONObject body)throws Exception {
-        synchronized(this){body.put("model",prefs.getString("model",""));}body.put("stream",false);
+        synchronized(this){String asked=body.optString("model","").trim();if(asked.isEmpty())body.put("model",prefs.getString("model",""));}body.put("stream",false);
         byte[] bytes=body.toString().getBytes("UTF-8");
         URI target=c.getURL().toURI();HttpURLConnection current=c;Set<String> tried=new HashSet<String>();
         for(int attempt=0;attempt<6;attempt++){

@@ -39,11 +39,12 @@ final class ModelList {
                 try{URI next=target.resolve(location);String scheme=next.getScheme()==null?"":next.getScheme().toLowerCase(Locale.ROOT);
                     if(next.getHost()!=null&&(scheme.equals("http")||scheme.equals("https"))&&!tried.contains(next.toString())){target=next;c.disconnect();continue;}}catch(Exception ignored){}
             }
-            if(status==404){
+            if(status==400||status==404||status==405){
                 URI next=fallback(chat,tried);
                 if(next!=null){target=next;c.disconnect();continue;}
             }
-            throw new IOException(label+" 获取模型列表失败：HTTP "+status+(detail.isEmpty()?"":"："+detail));
+            String authHint=(apiKey==null||apiKey.isEmpty())?"；未填写 API Key，若中转站需要 Key 请填写后重试":"";
+            throw new IOException(label+" 获取模型列表失败：HTTP "+status+"（GET "+target+"）"+(detail.isEmpty()?"":"："+detail)+authHint);
         }
         throw new IOException(label+" 获取模型列表失败：地址尝试次数过多");
     }
