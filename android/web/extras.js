@@ -7,7 +7,7 @@ export function createExtras({getSettings,patch,onChat}){
     const theme=s.theme==='system'?(media.matches?'dark':'light'):s.theme;
     document.documentElement.dataset.theme=theme==='dark'?'dark':'light';
     const meta=document.querySelector('meta[name="theme-color"]');
-    if(meta)meta.setAttribute('content',theme==='dark'?'#0f1522':'#f1f5fc');
+    if(meta)meta.setAttribute('content',theme==='dark'?'#211c27':'#f1f5fc');
   }
   media.addEventListener('change',()=>{if(getSettings().theme==='system')applyTheme();});
 

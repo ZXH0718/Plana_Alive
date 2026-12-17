@@ -1,3 +1,4 @@
+import {PlaybackRecovery} from './playback-recovery.js';
 import {PresenterRenderer} from './shared/renderer.js';
 import {Conversation,startPlayback} from './shared/conversation.js';
 import {AudioDriver} from './shared/audio.js';
@@ -16,7 +17,7 @@ const pending=new Map();
 let settings=normalizeSettings();
 try{settings=normalizeSettings(JSON.parse(localStorage.getItem('settings')));}catch{}
 let apiConfig={channel:'cloud'},visionConfig={channel:'cloud'},speechConfig={channel:'cloud'},agent,proactive,activeProactive=false,backgrounded=false,observation=null,lastSample=0,resumeWaiters=[],savingApi=false,extras,reminders;
-let promptPromise;
+let promptPromise,recovery,subtitleClear;
 const channel=createChatChannel({network,config:()=>apiConfig,prompt:()=>promptPromise??=fetch('/shared/plana-prompt.json').then(r=>r.json()).then(v=>v.systemPrompt)});
 const command=(name,data={})=>native?.command(name,JSON.stringify(data));
 const diagnostic=(event,details={})=>{try{native?.log?.(event,JSON.stringify(details));}catch{}};
@@ -40,7 +41,7 @@ function pose(value){
   const emotion=value.emotion&&value.emotion!=='custom'?emotionPatch('plana',value.emotion,value.intensity??state.intensity):{};
   state={...state,...emotion,...value,revision:state.revision+1};
   renderer.update(state,catalog);lifetime.observe(previous,state);
-  $('bubble').textContent=state.subtitle;$('bubble').hidden=!settings.subtitles||!state.subtitle;return state;
+  clearTimeout(subtitleClear);if(state.subtitle)$('bubble').textContent=state.subtitle;else subtitleClear=setTimeout(()=>{if(!state.subtitle)$('bubble').textContent='';},400);$('bubble').classList.toggle('visible',settings.subtitles&&Boolean(state.subtitle));$('bubble').setAttribute('aria-hidden',String(!settings.subtitles||!state.subtitle));return state;
 }
 async function request(route,body,signal){
   signal?.throwIfAborted();
@@ -56,7 +57,7 @@ async function request(route,body,signal){
   }
   return network(route,body,signal);
 }
-function halt(){conversation?.cancel();lifetime?.cancel();player.pause();audio?.stop();renderer?.performance.end();if(state)pose({mouth:0,subtitle:''});}
+function halt(){recovery?.reset();conversation?.cancel();lifetime?.cancel();player.pause();audio?.stop();renderer?.performance.end();if(state)pose({mouth:0,subtitle:''});}
 function showComposer(show){
   $('composer').hidden=!show;command('focus',{value:show});
   if(show)setTimeout(()=>$('message').focus(),150);else $('message').blur();
@@ -86,11 +87,11 @@ async function send(event){
   }
   finally{if(epoch===sendEpoch){busy=false;$('send').disabled=false;}}
 }
-async function touchVoice(){
+async function touchVoice(preview=false){
   if(busy)return;
-  renderer.action('pat');if(!settings.touchVoice)return;
+  renderer.action('pat');if(!preview&&!settings.touchVoice)return;
   try{
-    halt();command('audio');await audio.ensureContext();
+    halt();await audio.ensureContext();
     const line=1+Math.floor(Math.random()*5);player.src=`/voices/np0035_work_talk_${line}.ogg`;
     await audio.file(player);renderer.performance.start();await player.play();status('原声互动');
   }catch(error){status('原声播放失败：'+error.message);}
@@ -118,13 +119,13 @@ async function announcement(){
   }catch(error){console.info('Announcement unavailable:',error.message);}
 }
 function configure(){
-  const next={...settings};for(const [key,id]of Object.entries(settingControls)){const el=$(id);next[key]=typeof settings[key]==='boolean'?el.checked:(typeof settings[key]==='string'?el.value:Number(el.value));}
+  const next={...settings};for(const [key,id]of Object.entries(settingControls))next[key]=typeof settings[key]==='boolean'?$(id).checked:typeof settings[key]==='string'?$(id).value:Number($(id).value);
   settings=normalizeSettings(next);applySettings();
   proactive?.touch();if(!settings.agentEnabled||!settings.awarenessEnabled||!settings.windowTextEnabled)agent?.clearMemory();
   syncNativeSettings().catch(e=>status(e.message));
 }
-const settingControls={voice:'voice',touchVoice:'touch-voice',zoom:'zoom',font:'font',subtitles:'subtitles',subtitleLines:'subtitle-lines',subtitleSeconds:'subtitle-seconds',subtitleTail:'subtitle-tail',agentEnabled:'agent-enabled',awarenessEnabled:'awareness-enabled',windowTextEnabled:'window-text',proactiveEnabled:'proactive-enabled',proactiveVoice:'proactive-voice',awarenessPollSeconds:'poll-seconds',proactiveInterval:'check-seconds',proactiveCooldown:'cooldown-seconds',theme:'theme',clickEffect:'click-effect',dragEffect:'drag-effect',startupAnimation:'startup-animation',standbyEnabled:'standby-enabled',standbyMinutes:'standby-minutes',remindersEnabled:'reminders-enabled',visionEnabled:'vision-enabled',visionInterval:'vision-interval'};
-function applySettings(){localStorage.setItem('settings',JSON.stringify(settings));document.documentElement.style.setProperty('--subtitle',settings.font+'px');document.documentElement.style.setProperty('--subtitle-lines',String(settings.subtitleLines));for(const [key,id]of Object.entries(settingControls)){if(typeof settings[key]==='boolean')$(id).checked=settings[key];else $(id).value=settings[key];}if(state)pose({zoom:settings.zoom});lifetime?.refreshSubtitle();extras?.update();}
+const settingControls={theme:'theme',accent:'accent',uiFont:'ui-font',reduceMotion:'reduce-motion',modelX:'model-x',modelY:'model-y',flip:'model-flip',headpat:'headpat',subtitleX:'subtitle-x',subtitleY:'subtitle-y',subtitleWidth:'subtitle-width',voice:'voice',touchVoice:'touch-voice',zoom:'zoom',font:'font',subtitles:'subtitles',subtitleLines:'subtitle-lines',subtitleSeconds:'subtitle-seconds',subtitleTail:'subtitle-tail',agentEnabled:'agent-enabled',awarenessEnabled:'awareness-enabled',windowTextEnabled:'window-text',proactiveEnabled:'proactive-enabled',proactiveVoice:'proactive-voice',awarenessPollSeconds:'poll-seconds',proactiveInterval:'check-seconds',proactiveCooldown:'cooldown-seconds',clickEffect:'click-effect',dragEffect:'drag-effect',startupAnimation:'startup-animation',standbyEnabled:'standby-enabled',standbyMinutes:'standby-minutes',remindersEnabled:'reminders-enabled',visionEnabled:'vision-enabled',visionInterval:'vision-interval'};
+function applySettings(){localStorage.setItem('settings',JSON.stringify(settings));document.documentElement.style.setProperty('--subtitle',settings.font+'px');document.documentElement.style.setProperty('--subtitle-lines',String(settings.subtitleLines));for(const [key,id]of Object.entries(settingControls)){if(typeof settings[key]==='boolean')$(id).checked=settings[key];else $(id).value=settings[key];}document.documentElement.dataset.theme=settings.theme;document.documentElement.dataset.accent=settings.accent;document.documentElement.dataset.reduceMotion=String(settings.reduceMotion);document.documentElement.style.setProperty('--ui-font',settings.uiFont+'px');for(const [key,css]of [['subtitleX','--subtitle-x'],['subtitleY','--subtitle-y'],['subtitleWidth','--subtitle-width']])document.documentElement.style.setProperty(css,settings[key]+'%');if(state)pose({zoom:settings.zoom,x:settings.modelX,y:settings.modelY,flip:settings.flip});renderer?.desktop.configure({headpat:settings.headpat,mouseTracking:false,clickThrough:false});lifetime?.refreshSubtitle();extras?.update();}
 function syncNativeSettings(){return network('/local/device/settings',{agentEnabled:settings.agentEnabled,awarenessEnabled:settings.awarenessEnabled,windowTextEnabled:settings.windowTextEnabled,visionEnabled:settings.visionEnabled,visionInterval:settings.visionInterval,awarenessPausedUntil:proactive?.pausedUntil||0});}
 function pauseAwareness(){proactive.pause(30);agent.clearMemory();observation=null;syncNativeSettings().catch(e=>status(e.message));}
 function whenVisible(signal){signal.throwIfAborted();if(!backgrounded)return Promise.resolve();return new Promise((resolve,reject)=>{const finish=()=>{signal.removeEventListener('abort',abort);resumeWaiters=resumeWaiters.filter(f=>f!==finish);signal.aborted?reject(new DOMException('已停止','AbortError')):resolve();};const abort=()=>finish();resumeWaiters.push(finish);signal.addEventListener('abort',abort,{once:true});});}
@@ -136,6 +137,17 @@ async function saveApi(clear=false){
   const patch=clear?{apiKey:''}:{channel:$('api-channel').value,url:$('api-url').value.trim(),model:$('api-model').value.trim(),promptMode:$('api-mode').value,...(key?{apiKey:key}:{})};
   $('api-status').textContent='正在保存…';
   try{renderApi(await network('/local-api/settings',patch));$('api-status').textContent='已保存；Key 仅保存在本机。';await connect();}catch(error){$('api-status').textContent=error.message;}finally{savingApi=false;for(const button of $('api-form').querySelectorAll('button'))button.disabled=false;}
+}
+async function testApi(){
+  const form=$('api-form'),status=$('api-status');if(savingApi)return;
+  for(const button of form.querySelectorAll('button'))button.disabled=true;status.textContent='正在测试连接…';
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+  try{
+    if($('api-channel').value!=='custom')throw new Error('请先把通道切换为“我的 API”并保存');
+    const result=await network('/local-api/chat',{model:$('api-model').value.trim(),messages:[{role:'user',content:'只回复 OK'}],max_tokens:8,stream:false,temperature:0},controller.signal);
+    status.textContent='连接成功：'+String(result.content||'').trim().slice(0,40);
+  }catch(error){status.textContent='连接失败：'+(error.name==='AbortError'?'请求超时':error.message);}
+  finally{clearTimeout(timer);for(const button of form.querySelectorAll('button'))button.disabled=false;}
 }
 function renderVision(value){
   visionConfig=value;$('vision-url').value=value.url||'';$('vision-model').value=value.model||'';$('vision-key').value='';
@@ -229,6 +241,17 @@ function installLogControls(){
   };
 }
 function installControls(){
+  for(const button of document.querySelectorAll('[data-page]'))button.onclick=()=>{
+    for(const tab of document.querySelectorAll('[data-page]'))tab.setAttribute('aria-pressed',String(tab===button));
+    for(const page of document.querySelectorAll('[data-settings-page]'))page.hidden=page.dataset.settingsPage!==button.dataset.page;
+    document.querySelector('.settings-pages').scrollTop=0;button.scrollIntoView({block:'nearest',inline:'nearest'});
+  };
+  $('composition-reset').onclick=()=>{Object.assign(settings,{zoom:1,modelX:0,modelY:0,flip:false});applySettings();};
+  $('subtitle-reset').onclick=()=>{Object.assign(settings,{font:15,subtitleX:11,subtitleY:5,subtitleWidth:78,subtitleLines:3});applySettings();};
+  $('voice-preview').onclick=()=>touchVoice(true);
+  $('audio-resume').onclick=()=>recovery?.resume();
+  $('chat-history').onclick=()=>{command('focus',{value:true});$('history').showModal();};
+
   $('composer').onsubmit=send;
   $('message').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}};
   $('chat-open').onclick=()=>showComposer(true);$('composer-close').onclick=()=>showComposer(false);
@@ -242,7 +265,7 @@ function installControls(){
   $('geometry-apply').onclick=()=>command('resize',{width:Number($('window-width').value),height:Number($('window-height').value),x:Number($('window-x').value),y:Number($('window-y').value)});
   $('accessibility-open').onclick=()=>command('accessibility');
   $('pause-awareness').onclick=pauseAwareness;$('resume-awareness').onclick=()=>{proactive.resume();syncNativeSettings().catch(e=>status(e.message));};
-  $('api-form').onsubmit=event=>{event.preventDefault();saveApi();};$('api-clear').onclick=()=>saveApi(true);
+  $('api-form').onsubmit=event=>{event.preventDefault();saveApi();};$('api-clear').onclick=()=>saveApi(true);$('api-test').onclick=testApi;
   $('pet').onclick=()=>renderer.action('pat');$('stop').onclick=()=>{sendEpoch++;halt();busy=false;$('send').disabled=false;};$('reconnect').onclick=connect;
   $('history-open').onclick=()=>{$('settings').close();$('history').showModal();};$('history-close').onclick=()=>{$('history').close();command('focus',{value:false});};
   $('history-clear').onclick=()=>{halt();conversation.clear();$('chat-log').replaceChildren();};
@@ -251,7 +274,7 @@ function installControls(){
   document.documentElement.style.setProperty('--subtitle',settings.font+'px');
   $('feedback').onsubmit=async event=>{
     event.preventDefault();const button=event.submitter;button.disabled=true;
-    try{feedbackId??=crypto.randomUUID();const result=await network('/api/feedback',{requestId:feedbackId,category:$('feedback-category').value,title:$('feedback-title').value.trim(),content:$('feedback-content').value.trim(),appVersion:'android-0.2.2'});$('feedback-status').textContent='反馈已收到 · '+result.id;$('feedback').reset();feedbackId=null;}
+    try{feedbackId??=crypto.randomUUID();const result=await network('/api/feedback',{requestId:feedbackId,category:$('feedback-category').value,title:$('feedback-title').value.trim(),content:$('feedback-content').value.trim(),appVersion:'android-0.3.2'});$('feedback-status').textContent='反馈已收到 · '+result.id;$('feedback').reset();feedbackId=null;}
     catch(error){$('feedback-status').textContent=error.message;}finally{button.disabled=false;}
   };
 }
@@ -266,7 +289,7 @@ function touchControls(){
     const isHead=head&&x>=head.x&&x<=head.x+head.width&&y>=head.y&&y<=head.y+head.height;
     gesture={x:event.screenX,y:event.screenY,startX:event.screenX,startY:event.screenY,moved:false,head:isHead,time:Date.now(),long:false};
     gesture.longTimer=setTimeout(()=>{if(gesture&&!gesture.moved&&!gesture.long){gesture.long=true;renderer.desktop.pet('end',0);extras?.openMenu();}},650);
-    if(isHead)renderer.desktop.pet('start',event.clientX,head);
+    if(isHead&&settings.headpat)renderer.desktop.pet('start',event.clientX,head);
   };
   canvas.onpointermove=event=>{
     if(!pointers.has(event.pointerId))return;pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
@@ -274,7 +297,7 @@ function touchControls(){
     if(!gesture)return;
     const dx=event.screenX-gesture.x,dy=event.screenY-gesture.y;
     if(Math.hypot(event.screenX-gesture.startX,event.screenY-gesture.startY)>7){gesture.moved=true;clearTimeout(gesture.longTimer);}
-    if(gesture.head)renderer.desktop.pet('move',event.clientX,renderer.regions?.head);
+    if(gesture.head&&settings.headpat)renderer.desktop.pet('move',event.clientX,renderer.regions?.head);
     else if(isOverlay&&gesture.moved)command('drag',{dx,dy});
     if(gesture.moved)extras?.trail(event.clientX,event.clientY);
     gesture.x=event.screenX;gesture.y=event.screenY;
@@ -292,32 +315,28 @@ window.mobileGeometry=(width,height,x,y)=>{for(const [id,value]of Object.entries
 window.mobileWindow=(locked,pass)=>{$('locked').checked=locked;$('pass').textContent=pass?'点击穿透中':'开启点击穿透';};
 window.mobileBack=()=>{const open=document.querySelector('dialog[open]');if(open){open.close();command('focus',{value:false});}else if(!$('composer').hidden)showComposer(false);else command('background');};
 window.mobileShortcut=name=>extras?.shortcut(name);
-window.mobileBackground=()=>{backgrounded=true;proactive?.touch();agent?.clearMemory();observation=null;player.pause();audio?.context?.suspend();if(renderer)renderer.state=null;};
+window.mobileBackground=()=>{recovery?.reset();backgrounded=true;proactive?.touch();agent?.clearMemory();observation=null;player.pause();audio?.context?.suspend();if(renderer)renderer.state=null;};
 window.mobilePause=()=>{diagnostic('app_pause');paused=true;backgrounded=true;proactive?.touch();agent?.clearMemory();observation=null;sendFailed=true;sendEpoch++;busy=false;activeProactive=false;$('send').disabled=false;halt();if(audio?.context)audio.context.suspend();if(renderer){renderer.state=null;renderer.desktop.pet('end',0);}for(const [id,settle]of pending){native?.cancel(id);settle(null,new DOMException('已暂停','AbortError'));}for(const finish of [...resumeWaiters])finish();};
 window.mobileResume=()=>{diagnostic('app_resume');paused=false;backgrounded=false;proactive?.touch();audio?.context?.resume().catch(()=>{});for(const finish of [...resumeWaiters])finish();if(renderer&&state)renderer.state=state;if(conversation&&!connected&&!pending.size)connect();};
-// Audio focus changes are not an application lifecycle pause: keep text and requests alive.
-let audioFocusPaused=false;
-window.mobileAudioFocus=change=>{
-  diagnostic('audio_focus',{status:Math.abs(change)});
-  player.volume=change===-3 ? .2 : 1;
-  if(change===-1||change===-2){audioFocusPaused=audioFocusPaused||!player.paused;player.pause();audio?.context?.suspend();status('语音被其他应用暂停，文字回复仍可查看');}
-  if(change===1&&!paused&&!backgrounded){audio?.context?.resume().catch(()=>{});if(audioFocusPaused&&player.getAttribute('src')&&!player.ended)player.play().catch(()=>{});audioFocusPaused=false;}
-};
 async function boot(){
   extras=createExtras({getSettings:()=>settings,patch:value=>{settings=normalizeSettings({...settings,...value});applySettings();},onChat:()=>showComposer(true)});
   extras.applyTheme();
   const startup=extras.showStartup();
   try{
     catalog=await fetch('/catalog.json').then(r=>r.json());
-    state={character:'plana',revision:0,expression:'00',mouthMode:'auto',mouth:0,closedMouth:'Mouth_01',openMouth:'Mouth_04',gazeX:0,gazeY:0,zoom:settings.zoom,x:0,y:0,subtitle:'',emotion:'neutral',intensity:.3,halo:'auto',headTilt:0,bodyLean:0,haloLift:0,haloRotation:0,blush:-1,sweat:-1,tears:-1,flip:false};
+    state={character:'plana',revision:0,expression:'00',mouthMode:'auto',mouth:0,closedMouth:'Mouth_01',openMouth:'Mouth_04',gazeX:0,gazeY:0,zoom:settings.zoom,x:settings.modelX,y:settings.modelY,subtitle:'',emotion:'neutral',intensity:.3,halo:'auto',headTilt:0,bodyLean:0,haloLift:0,haloRotation:0,blush:-1,sweat:-1,tears:-1,flip:settings.flip};
     renderer=new PresenterRenderer($('canvas'),message=>{$('loading').textContent=message;});renderer.desktop.configure({headpat:true,mouseTracking:false,clickThrough:false});
     lifetime=new ReplyLifetime({readState:()=>state,pose:async value=>pose(value),timing:()=>({silentMaxMs:settings.subtitleSeconds*1000,audioTailMs:settings.subtitleTail*1000}),onError:e=>status(e.message)});
     const mouth=new SpeechMouth();audio=new AudioDriver({mouth:(amount,features)=>{if(state&&!paused)pose(mouth.sample(state,amount,features,performance.now()));},meter:()=>{},status:()=>{}});
-    conversation=new Conversation({request,textWhileWaiting:true,pose:async value=>pose(value),prepare:async()=>{command('audio');await audio.ensureContext();},stop:halt,status,reply:entry,begin:voice=>{if(voice){lifetime.expectAudio();renderer.performance.prepare();}},failed:()=>{sendFailed=true;lifetime.audioEnded();},
+    conversation=new Conversation({request,textWhileWaiting:true,pose:async value=>pose(value),prepare:async()=>{await audio.ensureContext();},stop:halt,status,reply:entry,begin:voice=>{if(voice){lifetime.expectAudio();renderer.performance.prepare();}},failed:()=>{sendFailed=true;lifetime.audioEnded();},
       play:async(value,signal,onStarted,waitForEnd)=>{
-        if(objectURL)URL.revokeObjectURL(objectURL);const bytes=Uint8Array.from(atob(value.audio),c=>c.charCodeAt(0));objectURL=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));player.src=objectURL;
+        if(objectURL)URL.revokeObjectURL(objectURL);const bytes=Uint8Array.from(atob(value.audio),c=>c.charCodeAt(0));objectURL=URL.createObjectURL(new Blob([bytes],{type:value.mime||'audio/wav'}));player.src=objectURL;
         await audio.file(player);signal.throwIfAborted();await startPlayback(player,signal,onStarted,waitForEnd);
       }});
+    recovery=new PlaybackRecovery({player,context:()=>audio?.context,allowed:()=>!paused&&!backgrounded,onChange:(waiting,error)=>{
+      $('audio-resume').hidden=!waiting;
+      if(waiting)status(error?'暂时无法恢复语音，请重试播放':'语音已暂停，点击“继续播放”恢复');
+    }});
     player.onplaying=()=>{diagnostic('audio_playing');renderer.performance.start();lifetime.audioStarted();};player.onended=()=>{diagnostic('audio_ended');audio.stop();renderer.performance.end();lifetime.audioEnded();status('老师，我在。');};player.onerror=()=>{diagnostic('audio_error');audio.stop();lifetime.audioEnded();status('语音播放失败，请重试');};
     const observationAllowed=()=>settings.agentEnabled&&settings.awarenessEnabled&&!paused&&!backgrounded&&Date.now()>=proactive.pausedUntil&&native?.accessibility?.();
     agent=createMobileAgent({network,chat:channel,settings:()=>settings,observationAllowed,confirm:async()=>true});
@@ -332,7 +351,7 @@ async function boot(){
         return true;
       },onError:()=>diagnostic('proactive_failed',{errorType:'RequestError'})});
     document.addEventListener('pointerdown',()=>{proactive.touch();extras?.touch();},{passive:true});$('message').addEventListener('input',()=>{proactive.touch();extras?.touch();});
-    renderer.update(state,catalog);installControls();installExtraControls();touchControls();applySettings();
+    $('bubble').hidden=false;renderer.update(state,catalog);installControls();installExtraControls();touchControls();applySettings();
     await syncNativeSettings();renderApi(await network('/local-api/settings'));
     try{renderVision(await network('/local-api/vision'));renderSpeech(await network('/local-api/speech'));}catch(error){status(error.message);}
     setInterval(()=>{

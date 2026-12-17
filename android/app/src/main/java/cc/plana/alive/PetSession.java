@@ -25,7 +25,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 final class PetSession {
-    static final String HOME="https://appassets.androidplatform.net/index.html",CLOUD="http://8.156.38.132",VERSION="0.2.2";
+    static final String HOME="https://appassets.androidplatform.net/index.html",CLOUD="http://8.156.38.132",VERSION="0.3.2";
     private static PetSession instance;
     final Context context;final WebView web;final SharedPreferences prefs;
     final ClientLog log;
@@ -171,7 +171,7 @@ final class PetSession {
                 }
                 else if(route.equals("/local-api/chat")){
                     connection=customApi.connection();connections.put(id,connection);if(cancelled.contains(id))throw new IOException("已停止");
-                    try{value=customApi.complete(connection,input);}catch(Exception error){if(error instanceof IOException&&error.getMessage()!=null&&error.getMessage().startsWith("自定义 API"))throw error;throw new IOException("自定义 API 连接失败或回复无效，请检查网络和配置");}
+                    try{value=customApi.complete(connection,input);}catch(Exception error){String message=error.getMessage();if(error instanceof IOException&&message!=null&&(message.startsWith("自定义 API")||message.startsWith("API Key")))throw error;throw new IOException("自定义 API 请求失败："+(message==null||message.trim().isEmpty()?error.getClass().getSimpleName():message));}
                 }else if(route.equals("/local/device/settings")){
                     SharedPreferences.Editor edit=prefs.edit();for(String key:new String[]{"agentEnabled","awarenessEnabled","windowTextEnabled","visionEnabled"})if(input.has(key))edit.putBoolean(key,input.getBoolean(key));
                     if(input.has("visionInterval"))edit.putInt("visionInterval",Math.max(15,Math.min(600,input.optInt("visionInterval",30))));

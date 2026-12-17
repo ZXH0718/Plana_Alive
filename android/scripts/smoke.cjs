@@ -25,7 +25,7 @@ app.whenReady().then(async()=>{
    else if(route==='/local-api/chat')value={content:JSON.stringify({reply:'老师，您好。今天也请多关照。',speech:'先生、こんにちは。今日もよろしくお願いします。',control:{emotion:'happy',intensity:.6,halo:'love',actions:['blink']},tools:[],quiet:false})};
    else if(route==='/local-api/vision')value={channel:'cloud',url:'',model:'',hasApiKey:false,ready:false};
    else if(route==='/local-api/speech')value={channel:'cloud',mode:'openai',url:'',model:'',voice:'',speed:1,referenceAudio:'',referenceText:'',referenceLanguage:'ja',textLanguage:'ja',hasApiKey:false,ready:false};
-   else if(route==='/local/device/state')value={autoStart:false,version:'0.2.2'};
+   else if(route==='/local/device/state')value={autoStart:false,version:'0.3.2'};
    else if(route==='/local/device/update/check')value={available:false,message:'已是最新版本'};
    else if(route==='/local/device/speech')value={audio:wav.toString('base64')};
    else if(route==='/api/chat'){if(delayChat)await new Promise(r=>setTimeout(r,1200));if(failChat)error='测试连接失败';else value={reply:'老师，您好。今天也请多关照。',speech:'先生、こんにちは。今日もよろしくお願いします。',segments:[{reply:'老师，您好。',speech:'先生、こんにちは。'},{reply:'今天也请多关照。',speech:'今日もよろしくお願いします。'}],control:{emotion:'happy',intensity:.6,halo:'love',sweat:.4,actions:['blink']}};}
@@ -52,12 +52,12 @@ app.whenReady().then(async()=>{
   assert.ok(await run('Math.max(...rms)>.01'));
   const subtitles=await run('subtitles');assert.ok(subtitles.includes('老师，您好。'));assert.ok(subtitles.includes('今天也请多关照。'));
   assert.equal(requests.filter(r=>r.route==='/api/control').length,0,'Mouth frames must stay local');
-  await until('document.getElementById("bubble").hidden');
+  await until('!document.getElementById("bubble").classList.contains("visible")');
   console.log('PASS: rendered character; compact chat auto-hides; paired subtitles and two audible segments without artificial gap; subtitle expires; mouth controls remain local');
   await run(`document.getElementById('settings-open').click();document.getElementById('feedback-title').value='安卓反馈';document.getElementById('feedback-content').value='测试反馈';document.getElementById('feedback').requestSubmit(document.querySelector('#feedback button'));`);
-  await until('document.getElementById("feedback-status").textContent.includes("反馈已收到")');assert.equal(feedback.appVersion,'android-0.2.2');assert.equal(feedback.content,'测试反馈');
+  await until('document.getElementById("feedback-status").textContent.includes("反馈已收到")');assert.equal(feedback.appVersion,'android-0.3.2');assert.equal(feedback.content,'测试反馈');
   await run(`document.getElementById('logs-note').value='无声时上传';document.getElementById('logs-upload').click();`);
-  await until('document.getElementById("logs-status").textContent.includes("日志已上传")');assert.equal(uploadedLogs.appVersion,'android-0.2.2');assert.equal(uploadedLogs.note,'无声时上传');assert.equal(uploadedLogs.events[0].event,'app_start');
+  await until('document.getElementById("logs-status").textContent.includes("日志已上传")');assert.equal(uploadedLogs.appVersion,'android-0.3.2');assert.equal(uploadedLogs.note,'无声时上传');assert.equal(uploadedLogs.events[0].event,'app_start');
   logLimited=true;await run('document.getElementById("logs-upload").click()');await until('document.getElementById("logs-status").textContent.includes("每小时最多 15 次")');
   assert.equal(await run('document.getElementById("logs-upload").disabled'),false);
   await run(`document.getElementById('settings-close').click();mobileMode(true);document.getElementById('overlay-menu').click();document.getElementById('locked').click();document.getElementById('settings-close').click();`);
@@ -88,7 +88,7 @@ app.whenReady().then(async()=>{
     document.getElementById('api-channel').value='custom';document.getElementById('api-url').value='https://fixture.example/v1';document.getElementById('api-model').value='deepseek-chat';document.getElementById('api-key').value='synthetic-test-key';document.getElementById('api-form').requestSubmit(document.querySelector('#api-form button'));`);
   await until('document.getElementById("api-status").textContent.includes("已保存")&&mobileDiagnostics().connected');
   assert.equal(await run('document.getElementById("api-key").value'),'');
-  await run(`document.querySelector('#api-form').parentElement.open=true`);
+  await run(`document.querySelector('[data-page="connection"]').click()`);
   fs.writeFileSync(path.join(out,'android-settings-020.png'),(await window.webContents.capturePage()).toPNG());
   await run(`document.getElementById('settings-close').click();document.getElementById('chat-open').click();document.getElementById('message').value='自定义通道';document.getElementById('composer').requestSubmit(document.getElementById('send'));`);
   await until('!mobileDiagnostics().busy&&document.getElementById("chat-log").children.length===2');
@@ -114,7 +114,7 @@ app.whenReady().then(async()=>{
   assert.deepEqual(errors,[]);
   console.log('PASS: custom API form, bundled role protocol, no key in cloud payload, Android awareness, two unanswered initiatives stay quiet until actual user chat');
   failTts=true;
-  await run(`document.getElementById('settings-open').click();document.getElementById('voice').checked=true;document.getElementById('voice').dispatchEvent(new Event('change'));document.getElementById('settings-close').click();document.getElementById('chat-open').click();document.getElementById('message').value='音频失败保留字幕';document.getElementById('composer').requestSubmit(document.getElementById('send'));mobileAudioFocus(-3);mobileAudioFocus(1);`);
+  await run(`document.getElementById('settings-open').click();document.getElementById('voice').checked=true;document.getElementById('voice').dispatchEvent(new Event('change'));document.getElementById('settings-close').click();document.getElementById('chat-open').click();document.getElementById('message').value='音频失败保留字幕';document.getElementById('composer').requestSubmit(document.getElementById('send'));`);
   await until('!mobileDiagnostics().busy&&document.getElementById("status").textContent.includes("测试语音失败")');
   assert.equal(await run('document.getElementById("bubble").hidden'),false);
   assert.equal(await run('document.getElementById("bubble").textContent'),'老师，您好。今天也请多关照。');
