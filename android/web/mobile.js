@@ -149,6 +149,18 @@ async function testApi(){
   }catch(error){status.textContent='连接失败：'+(error.name==='AbortError'?'请求超时':error.message);}
   finally{clearTimeout(timer);for(const button of form.querySelectorAll('button'))button.disabled=false;}
 }
+async function loadModels(route,{url,key,statusId,listId,inputId,label}){
+  const status=$(statusId),list=$(listId),input=$(inputId);if(!status||!list)return;
+  status.textContent='正在获取模型列表…';
+  try{
+    const result=await network(route,{...(url&&url.trim()?{url:url.trim()}:{}),...(key?{apiKey:key}:{})});
+    const models=Array.isArray(result.models)?result.models:[];
+    list.replaceChildren(...models.map(id=>{const option=document.createElement('option');option.value=id;return option;}));
+    if(!models.length){status.textContent=label+'没有返回可用模型';return;}
+    status.textContent=`已获取 ${models.length} 个模型，请在“模型”框中选择或输入`;
+    if(!input.value.trim()&&models.length===1)input.value=models[0];
+  }catch(error){status.textContent=error.message;}
+}
 function renderVision(value){
   visionConfig=value;$('vision-url').value=value.url||'';$('vision-model').value=value.model||'';$('vision-key').value='';
   $('vision-key').placeholder=value.hasApiKey?'已保存，留空保留':'可选';
@@ -209,7 +221,10 @@ function deliverReminder(row){
 }
 function installExtraControls(){
   $('vision-form').onsubmit=event=>{event.preventDefault();saveVision();};$('vision-clear').onclick=()=>saveVision(true);
+  $('vision-models-load').onclick=()=>loadModels('/local-api/vision/models',{url:$('vision-url').value,key:$('vision-key').value,statusId:'vision-status',listId:'vision-models',inputId:'vision-model',label:'视觉通道'});
   $('speech-form').onsubmit=event=>{event.preventDefault();saveSpeech();};$('speech-clear').onclick=()=>saveSpeech(true);
+  $('speech-models-load').onclick=()=>loadModels('/local-api/speech/models',{url:$('speech-url').value,key:$('speech-key').value,statusId:'speech-status',listId:'speech-models',inputId:'speech-model',label:'语音通道'});
+  $('speech-channel').onchange=()=>{const mode=$('speech-mode').value,ready=$('speech-url').value.trim()&&(mode!=='openai'||($('speech-model').value.trim()&&$('speech-voice').value.trim()))&&(mode!=='gpt-sovits'||$('speech-ref-audio').value.trim());if($('speech-channel').value==='cloud'||ready)saveSpeech();else $('speech-status').textContent='请填写语音接口地址和必需项后点击“保存语音通道”。';};
   $('update-check').onclick=checkUpdate;$('update-install').onclick=installUpdate;
   $('logs-export').onclick=()=>command('export-logs');$('logs-share').onclick=()=>command('share-logs');
   $('auto-start').onchange=()=>command('autostart',{value:$('auto-start').checked});
@@ -266,6 +281,8 @@ function installControls(){
   $('accessibility-open').onclick=()=>command('accessibility');
   $('pause-awareness').onclick=pauseAwareness;$('resume-awareness').onclick=()=>{proactive.resume();syncNativeSettings().catch(e=>status(e.message));};
   $('api-form').onsubmit=event=>{event.preventDefault();saveApi();};$('api-clear').onclick=()=>saveApi(true);$('api-test').onclick=testApi;
+  $('api-models-load').onclick=()=>loadModels('/local-api/models',{url:$('api-url').value,key:$('api-key').value,statusId:'api-status',listId:'api-models',inputId:'api-model',label:'文本通道'});
+  $('api-channel').onchange=()=>{if($('api-channel').value==='cloud'||($('api-url').value.trim()&&$('api-model').value.trim()))saveApi();else $('api-status').textContent='请填写接口地址和模型后点击“保存通道”。';};
   $('pet').onclick=()=>renderer.action('pat');$('stop').onclick=()=>{sendEpoch++;halt();busy=false;$('send').disabled=false;};$('reconnect').onclick=connect;
   $('history-open').onclick=()=>{$('settings').close();$('history').showModal();};$('history-close').onclick=()=>{$('history').close();command('focus',{value:false});};
   $('history-clear').onclick=()=>{halt();conversation.clear();$('chat-log').replaceChildren();};
@@ -274,7 +291,7 @@ function installControls(){
   document.documentElement.style.setProperty('--subtitle',settings.font+'px');
   $('feedback').onsubmit=async event=>{
     event.preventDefault();const button=event.submitter;button.disabled=true;
-    try{feedbackId??=crypto.randomUUID();const result=await network('/api/feedback',{requestId:feedbackId,category:$('feedback-category').value,title:$('feedback-title').value.trim(),content:$('feedback-content').value.trim(),appVersion:'android-0.3.2'});$('feedback-status').textContent='反馈已收到 · '+result.id;$('feedback').reset();feedbackId=null;}
+    try{feedbackId??=crypto.randomUUID();const result=await network('/api/feedback',{requestId:feedbackId,category:$('feedback-category').value,title:$('feedback-title').value.trim(),content:$('feedback-content').value.trim(),appVersion:'android-0.3.3'});$('feedback-status').textContent='反馈已收到 · '+result.id;$('feedback').reset();feedbackId=null;}
     catch(error){$('feedback-status').textContent=error.message;}finally{button.disabled=false;}
   };
 }

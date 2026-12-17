@@ -13,6 +13,12 @@
 
 </div>
 
+> **Android 修改版说明（本 fork）**
+>
+> 本仓库是 [cm-ysqf/Plana_Alive](https://github.com/cm-ysqf/Plana_Alive) 的 Android 修改版（fork），由 ZXH0718 维护，**仅用于非商业用途**。原创代码仍按 [PolyForm Noncommercial License 1.0.0](LICENSE) 授权，[NOTICE](NOTICE) 中的 `Required Notice:` 声明原样保留；第三方内容说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+>
+> 本 fork 在 Android 客户端上补充了：独立视觉通道（辅助功能截图 + 视觉模型识别）、自定义语音通道（OpenAI Audio Speech / GPT-SoVITS / 兼容接口）、提醒、窗边小憩、启动画面、主题与点击/拖拽特效、自动更新、开机自启、诊断日志导出、桌面快捷方式与长按快捷菜单，以及 API 中转站兼容（HTTP、/v1 与完整路径、重定向、错误提示）、通道切换与模型列表获取。Android 客户端源码位于 [`android/`](android)，构建产物随本仓库的 Release 发布。
+
 ## 老师，我在这里。
 
 **PLANA ALIVE** 将普拉娜带到你的桌面。她可以与你聊天、逐句说话，通过表情、嘴型与光环表达情绪；也可以在你忙碌时安静陪伴，进入 Q 版小憩，再带着光辉回到日常。

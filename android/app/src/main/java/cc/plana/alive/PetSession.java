@@ -25,7 +25,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 final class PetSession {
-    static final String HOME="https://appassets.androidplatform.net/index.html",CLOUD="http://8.156.38.132",VERSION="0.3.2";
+    static final String HOME="https://appassets.androidplatform.net/index.html",CLOUD="http://8.156.38.132",VERSION="0.3.3";
     private static PetSession instance;
     final Context context;final WebView web;final SharedPreferences prefs;
     final ClientLog log;
@@ -141,6 +141,9 @@ final class PetSession {
                 if(route.equals("/local-api/settings"))value=body==null?customApi.visible():customApi.save(input);
                 else if(route.equals("/local-api/vision"))value=body==null?visionApi.visible():visionApi.save(input);
                 else if(route.equals("/local-api/speech"))value=body==null?speechApi.visible():speechApi.save(input);
+                else if(route.equals("/local-api/models"))value=customApi.models(input);
+                else if(route.equals("/local-api/vision/models"))value=visionApi.models(input);
+                else if(route.equals("/local-api/speech/models"))value=speechApi.models(input);
                 else if(route.equals("/local/device/state"))value=new JSONObject().put("autoStart",prefs.getBoolean("autoStart",false)).put("version",VERSION);
                 else if(route.equals("/local/device/update/check"))value=updateManager.check();
                 else if(route.equals("/local/device/speech"))value=speechApi.speak(input.getString("text"));
@@ -203,7 +206,7 @@ final class PetSession {
         @JavascriptInterface public void request(String id,String route,String body){
             if(id==null||!id.matches("[a-zA-Z0-9-]{1,80}"))return;
             boolean get=body==null||body.equals("null");
-            boolean localRoute=(get?Arrays.asList("/local-api/settings","/local-api/vision","/local-api/speech","/local/device/state","/local/device/update/check"):Arrays.asList("/local-api/settings","/local-api/chat","/local-api/vision","/local-api/speech","/local/device/settings","/local/device/context","/local/device/visual","/local/device/speech","/local/device/tool")).contains(route);
+            boolean localRoute=(get?Arrays.asList("/local-api/settings","/local-api/vision","/local-api/speech","/local/device/state","/local/device/update/check"):Arrays.asList("/local-api/settings","/local-api/chat","/local-api/vision","/local-api/speech","/local-api/models","/local-api/vision/models","/local-api/speech/models","/local/device/settings","/local/device/context","/local/device/visual","/local/device/speech","/local/device/tool")).contains(route);
             if(localRoute){if(!get&&body.length()>160000){result(id,null,"请求过大");return;}if(waiting.size()>=6||!waiting.add(id)){result(id,null,"请求较多，请稍后重试");return;}local(id,route,get?null:body);return;}
             if(!(get?Arrays.asList("/api/inference/config","/api/releases/latest"):Arrays.asList("/api/chat","/api/tts","/api/feedback","/api/diagnostics/logs")).contains(route)||(!get&&body.length()>(route.equals("/api/chat")?100000:route.equals("/api/diagnostics/logs")?65536:20000))){result(id,null,"请求格式无效");return;}
             if(waiting.size()>=6||!waiting.add(id)){result(id,null,"请求较多，请稍后重试");return;}

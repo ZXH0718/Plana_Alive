@@ -78,6 +78,14 @@ final class VisionApi {
         String token;try{token=decrypt(prefs.getString("encryptedKey",""));}catch(Exception e){throw new IOException("API Key 无法解密，请重新填写");}
         if(!token.isEmpty())c.setRequestProperty("Authorization","Bearer "+token);return c;
     }
+    synchronized JSONObject models(JSONObject patch)throws Exception {
+        String url=patch.has("url")?field(patch,"url",2048):prefs.getString("url","");
+        String token;
+        if(patch.has("apiKey"))token=field(patch,"apiKey",4000);
+        else{try{token=decrypt(prefs.getString("encryptedKey",""));}catch(Exception e){throw new IOException("API Key 无法解密，请重新填写");}}
+        if(url.isEmpty())throw new IOException("请先填写视觉 API 地址");
+        return ModelList.fetch(url,token,"视觉通道");
+    }
     synchronized HttpURLConnection connection()throws Exception {
         String url=prefs.getString("url",""),model=prefs.getString("model","");
         if(url.isEmpty()||model.isEmpty())throw new IOException("视觉通道尚未配置完成");

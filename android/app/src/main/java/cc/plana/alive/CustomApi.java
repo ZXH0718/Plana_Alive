@@ -70,6 +70,14 @@ final class CustomApi {
         return visible();
     }
     private String field(JSONObject patch,String name,int max)throws Exception{Object raw=patch.get(name);if(!(raw instanceof String))throw new IOException("配置格式无效");String s=((String)raw).trim();if(s.length()>max||s.matches("(?s).*[\\x00-\\x1f\\x7f].*"))throw new IOException("配置格式无效");return s;}
+    synchronized JSONObject models(JSONObject patch)throws Exception {
+        String url=patch.has("url")?field(patch,"url",2048):prefs.getString("url","");
+        String token;
+        if(patch.has("apiKey"))token=field(patch,"apiKey",4000);
+        else{try{token=decrypt(prefs.getString("encryptedKey",""));}catch(Exception e){throw new IOException("API Key 无法解密，请重新填写");}}
+        if(url.isEmpty())throw new IOException("请先填写 API 地址");
+        return ModelList.fetch(url,token,"文本通道");
+    }
     synchronized HttpURLConnection connection()throws Exception {
         if(!prefs.getString("channel","cloud").equals("custom"))throw new IOException("当前未使用自定义 API");
         return open(endpoint(prefs.getString("url","")));
