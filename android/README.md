@@ -1,6 +1,6 @@
 # PLANA ALIVE Android
 
-安卓测试版 0.2.2，支持 Android 8.0 及以上。使用 Java 原生容器和系统 WebView，复用 PC 端角色渲染、表情、口型及分句对话逻辑。请保持系统 WebView 更新。
+安卓测试版 0.4.0，支持 Android 8.0 及以上（本机离线语音仅 arm64-v8a）。使用 Java 原生容器和系统 WebView，复用 PC 端角色渲染、表情、口型及分句对话逻辑。请保持系统 WebView 更新。
 
 ## 使用
 
@@ -18,6 +18,14 @@
 角色模型与原声随 APK 打包，可离线互动；聊天、语音合成和反馈需要网络及可用云端服务。客户端不含预置聊天 API 密钥；用户自己的 Key 只经 Android Keystore AES-GCM 加密保存在应用私有偏好中，不回填页面、不上传云端、不进入日志。内置云端地址见 `PetSession.java`，HTTP 明文仅对该云端主机及本机回环服务开放；自定义远程 API 要求 HTTPS。
 
 支持签名公告展示；0.2.2 起可检查签名发布清单并下载安装 Android APK 更新（需在系统中允许安装未知应用）。PC 的 EXE 更新不会在 Android 上执行。
+
+## 0.4.0 本机离线语音
+
+「设置 → 语音」的通道新增「本机离线语音」，使用随 APK 打包的 GPT-SoVITS ONNX 模型在手机 CPU 上离线合成，逐句返回 WAV，无需网络与 API Key（音色为随附参考音频的音色）。
+
+- 模型约 1.5GB，APK 体积相应增大；首次使用（或模型版本变化后）会把模型从 APK 复制到应用私有存储，需预留约 1.7GB 可用空间，复制时显示等待状态。
+- 仅 arm64-v8a 设备可用；其他设备或不带该模型的构建中，该通道显示为暂不支持，仍可使用云端或自定义通道。
+- 语音引擎为 gpt-sovits-onnx-rs（MIT），JNI 桥接源码与模型构成见 [`speech-engine/README.md`](speech-engine/README.md)。
 
 ## 0.2.2 补齐 PC 端功能（除哔哩哔哩直播弹幕外）
 
@@ -59,6 +67,15 @@ node android/scripts/test-native.mjs
 ```
 
 该脚本完成资源准备、Java 编译、DEX 转换、APK 对齐和签名。输出在 `android/release/`。首次构建自动在项目根目录的 `deploy/private/` 创建私有签名文件；妥善备份，后续覆盖安装需沿用签名。源码不包含这些文件。
+
+本机离线语音的模型与原生库不随源码提交：构建前需将 `speech/`（语音包）放到 `android/speech/`（或设 `PLANA_SPEECH_DIR`），将 `libc++_shared.so`、`libonnxruntime.so`、`libplana_speech_jni.so` 放到 `android/native/arm64-v8a/`（或设 `PLANA_NATIVE_DIR`）；缺失时脚本会警告并跳过，构建出的 APK 不含本机离线语音。构建命令：
+
+```powershell
+$env:ANDROID_HOME = 'C:\Android\Sdk'
+$env:JAVA_HOME = 'C:\Program Files\Java\jdk-17'
+node android/scripts/build.mjs
+node android/scripts/test-native.mjs
+```
 
 另附 Android Gradle 工程，供 Android Studio 导入；当前已验证的是上述脚本构建路径，未验证 Gradle 构建。
 

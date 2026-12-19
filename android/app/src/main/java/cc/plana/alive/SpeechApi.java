@@ -22,7 +22,7 @@ import javax.crypto.spec.GCMParameterSpec;
 /** Independent speech provider (OpenAI Audio Speech / GPT-SoVITS / project TTS). Key stays on device. */
 final class SpeechApi {
     private final SharedPreferences prefs;
-    SpeechApi(Context context){prefs=context.getSharedPreferences("speech-api",Context.MODE_PRIVATE);}
+    SpeechApi(Context context){prefs=context.getSharedPreferences("speech-api",Context.MODE_PRIVATE);LocalSpeech.attach(context);}
     private SecretKey key() throws Exception {
         KeyStore store=KeyStore.getInstance("AndroidKeyStore");store.load(null);
         if(store.containsAlias("plana-speech-api"))return (SecretKey)store.getKey("plana-speech-api",null);
@@ -59,21 +59,24 @@ final class SpeechApi {
     private static String authority(String value,String mode)throws Exception{URI u=endpoint(value,mode);int port=u.getPort()<0?(u.getScheme().equals("https")?443:80):u.getPort();return u.getHost().toLowerCase(Locale.ROOT)+":"+port;}
     synchronized JSONObject visible()throws Exception {
         String channel=prefs.getString("channel","cloud"),mode=prefs.getString("mode","openai"),url=prefs.getString("url",""),model=prefs.getString("model",""),voice=prefs.getString("voice","");
-        boolean ready=channel.equals("custom")&&!url.isEmpty()&&(mode.equals("openai")?!model.isEmpty()&&!voice.isEmpty():mode.equals("gpt-sovits")?!prefs.getString("referenceAudio","").isEmpty():true);
+        boolean ready;
+        if(channel.equals("local")){ready=LocalSpeech.supported();LocalSpeech.warm();}
+        else ready=channel.equals("custom")&&!url.isEmpty()&&(mode.equals("openai")?!model.isEmpty()&&!voice.isEmpty():mode.equals("gpt-sovits")?!prefs.getString("referenceAudio","").isEmpty():true);
         return new JSONObject().put("channel",channel).put("mode",mode).put("url",url).put("model",model).put("voice",voice).put("speed",prefs.getString("speed","1")).put("referenceAudio",prefs.getString("referenceAudio","")).put("referenceText",prefs.getString("referenceText","")).put("referenceLanguage",prefs.getString("referenceLanguage","ja")).put("textLanguage",prefs.getString("textLanguage","ja")).put("hasApiKey",!prefs.getString("encryptedKey","").isEmpty()).put("ready",ready);
     }
     synchronized JSONObject save(JSONObject patch)throws Exception {
         java.util.Iterator<String> keys=patch.keys();while(keys.hasNext())if(!java.util.Arrays.asList("channel","mode","url","model","voice","speed","referenceAudio","referenceText","referenceLanguage","textLanguage","apiKey").contains(keys.next()))throw new IOException("语音通道设置无效");
         if(patch.length()==1&&patch.has("channel")){
             String channel=field(patch,"channel",64);
-            if(!channel.equals("cloud")&&!channel.equals("custom"))throw new IOException("通道无效");
+            if(!channel.equals("cloud")&&!channel.equals("custom")&&!channel.equals("local"))throw new IOException("通道无效");
             if(!prefs.edit().putString("channel",channel).commit())throw new IOException("语音通道保存失败");
+            if(channel.equals("local"))LocalSpeech.warm();
             return visible();
         }
         JSONObject next=visible();
         for(String name:new String[]{"channel","mode","url","model","voice","speed","referenceAudio","referenceText","referenceLanguage","textLanguage"})if(patch.has(name))next.put(name,field(patch,name,name.equals("referenceAudio")?2048:name.equals("referenceText")?4000:200));
         String channel=next.getString("channel"),mode=next.getString("mode"),url=next.getString("url");
-        if(!java.util.Arrays.asList("cloud","custom").contains(channel)||!java.util.Arrays.asList("openai","gpt-sovits","plana").contains(mode))throw new IOException("通道或模式无效");
+        if(!java.util.Arrays.asList("cloud","custom","local").contains(channel)||!java.util.Arrays.asList("openai","gpt-sovits","plana").contains(mode))throw new IOException("通道或模式无效");
         if(!url.isEmpty())endpoint(url,mode);
         double speed=1;try{speed=Double.parseDouble(next.getString("speed"));}catch(Exception ignored){}
         if(Double.isNaN(speed)||Double.isInfinite(speed)||speed<0.1||speed>3)throw new IOException("语速须为 0.1 到 3 之间的数字");
@@ -83,6 +86,7 @@ final class SpeechApi {
         SharedPreferences.Editor edit=prefs.edit();
         for(String name:new String[]{"channel","mode","url","model","voice","speed","referenceAudio","referenceText","referenceLanguage","textLanguage"})edit.putString(name,next.getString(name));
         if(!edit.putString("encryptedKey",encrypted).commit())throw new IOException("语音通道保存失败");
+        if(channel.equals("local"))LocalSpeech.warm();
         return visible();
     }
     private String field(JSONObject patch,String name,int max)throws Exception{Object raw=patch.get(name);if(!(raw instanceof String))throw new IOException("配置格式无效");String s=((String)raw).trim();if(s.length()>max||s.matches("(?s).*[\\x00-\\x1f\\x7f].*"))throw new IOException("配置格式无效");return s;}
@@ -105,8 +109,10 @@ final class SpeechApi {
         if(!token.isEmpty())c.setRequestProperty("Authorization","Bearer "+token);return c;
     }
     synchronized JSONObject speak(String text)throws Exception {
-        if(!prefs.getString("channel","cloud").equals("custom"))throw new IOException("当前未使用自定义语音通道");
+        String channel=prefs.getString("channel","cloud");
         if(text==null||text.trim().isEmpty()||text.length()>12000)throw new IOException("语音文本无效");
+        if(channel.equals("local"))return LocalSpeech.speak(text);
+        if(!channel.equals("custom"))throw new IOException("当前未使用自定义语音通道");
         String mode=prefs.getString("mode","openai");
         JSONObject body=new JSONObject();
         if(mode.equals("openai")){body.put("model",prefs.getString("model",""));body.put("voice",prefs.getString("voice",""));body.put("input",text);body.put("response_format","wav");}

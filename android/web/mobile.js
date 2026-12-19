@@ -54,6 +54,7 @@ async function request(route,body,signal){
     await whenVisible(signal);return answer;
   }
   if(route==='/api/tts'){
+    if(speechConfig.channel==='local')return network('/local/device/speech',{text:body.text},signal);
     if(speechConfig.channel==='custom'){
       if(!speechConfig.ready)throw Error('语音通道尚未配置完成');
       return network('/local/device/speech',{text:body.text},signal);
@@ -224,7 +225,7 @@ function renderSpeech(value){
   $('speech-ref-text').value=value.referenceText||'';$('speech-ref-lang').value=value.referenceLanguage||'ja';
   $('speech-text-lang').value=value.textLanguage||'ja';$('speech-key').value='';
   $('speech-key').placeholder=value.hasApiKey?'已保存，留空保留':'可选';
-  $('speech-status').textContent=value.channel==='custom'?(value.ready?'自定义语音通道已就绪':'自定义语音通道尚未配置完成'):'使用云端默认语音';
+  $('speech-status').textContent=value.channel==='local'?(value.ready?'本机离线语音已启用':'此设备暂不支持本机离线语音'):value.channel==='custom'?(value.ready?'自定义语音通道已就绪':'自定义语音通道尚未配置完成'):'使用云端默认语音';
 }
 async function saveSpeech(clear=false){
   const key=$('speech-key').value;
@@ -240,7 +241,7 @@ async function switchApiChannel(){
 }
 async function switchSpeechChannel(){
   const channel=channelValue('speech-channel');$('speech-status').textContent='正在切换通道…';
-  try{const saved=await network('/local-api/speech',{channel});renderSpeech(saved);$('speech-status').textContent=channel==='cloud'?'已切换为“内置云端”。':saved.ready?'已切换为“我的语音 API”。':'已切换为“我的语音 API”，请填写接口地址和必需项后保存。';}
+  try{const saved=await network('/local-api/speech',{channel});renderSpeech(saved);$('speech-status').textContent=channel==='cloud'?'已切换为“内置云端”。':channel==='local'?(saved.ready?'已切换为“本机离线语音”。首次使用会把语音模型复制到应用存储。':'此设备暂不支持本机离线语音'):saved.ready?'已切换为“我的语音 API”。':'已切换为“我的语音 API”，请填写接口地址和必需项后保存。';}
   catch(error){$('speech-status').textContent='切换失败：'+error.message;renderSpeech(speechConfig);}
 }
 function renderUpdate(result){

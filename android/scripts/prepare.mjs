@@ -25,3 +25,10 @@ console.log('Android model, client modules and interaction voices prepared.');
 
 fs.copyFileSync(path.join(root,'desktop/ui/proactive-controller.js'),path.join(out,'shared/proactive-controller.js'));
 fs.writeFileSync(path.join(out,'shared/plana-prompt.json'),JSON.stringify({systemPrompt:fs.readFileSync(path.join(root,'prompts/plana.system.md'),'utf8').trim()}));
+// On-device GPT-SoVITS speech bundle (~1.5GB): not in git; set PLANA_SPEECH_DIR or place it at android/speech.
+const speechSource=process.env.PLANA_SPEECH_DIR||path.join(android,'speech'),speechOut=path.join(android,'app/src/main/assets/speech');
+if(fs.existsSync(path.join(speechSource,'bundle.version'))){
+    const copy=(from,to)=>{fs.mkdirSync(to,{recursive:true});for(const entry of fs.readdirSync(from,{withFileTypes:true}))entry.isDirectory()?copy(path.join(from,entry.name),path.join(to,entry.name)):fs.copyFileSync(path.join(from,entry.name),path.join(to,entry.name));};
+    fs.rmSync(speechOut,{recursive:true,force:true});copy(speechSource,speechOut);
+    console.log('On-device speech bundle prepared from '+speechSource);
+}else console.warn('On-device speech bundle skipped: '+speechSource+'/bundle.version not found (set PLANA_SPEECH_DIR).');

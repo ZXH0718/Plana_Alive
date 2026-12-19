@@ -44,9 +44,9 @@
 <p id="vision-status" class="hint" role="status"></p>
 </form></div>
 <div class="setting-card"><h3>语音通道</h3>
-<p class="hint">默认使用内置云端语音。也可改为自己的 OpenAI Audio Speech、GPT-SoVITS 或本项目兼容语音接口；逐句直连生成 WAV。Key 经 Android Keystore 加密保存在本机。</p>
+<p class="hint">默认使用内置云端语音。也可改为本机离线语音（随应用附带的 GPT-SoVITS 模型，约 1.5GB，首次使用会复制到应用存储），或自己的 OpenAI Audio Speech、GPT-SoVITS、本项目兼容语音接口；逐句直连生成 WAV。Key 经 Android Keystore 加密保存在本机。</p>
 <form id="speech-form">
-<label>通道<select id="speech-channel"><option value="cloud">内置云端</option><option value="custom">我的语音 API</option></select></label>
+<label>通道<select id="speech-channel"><option value="cloud">内置云端</option><option value="local">本机离线语音</option><option value="custom">我的语音 API</option></select></label>
 <label>语音类型<select id="speech-mode"><option value="openai">OpenAI Audio Speech</option><option value="gpt-sovits">GPT-SoVITS</option><option value="plana">本项目兼容接口</option></select></label>
 <label>接口地址<input id="speech-url" type="url" placeholder="https://example.com/v1" maxlength="2048"></label>
 <label>模型<input id="speech-model" type="text" maxlength="200" autocomplete="off"></label>
