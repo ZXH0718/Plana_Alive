@@ -38,6 +38,7 @@ function network(route,body,signal){
   });
 }
 window.nativeResult=(id,value,error)=>pending.get(id)?.(value,error?Object.assign(Error(typeof error==='string'?error:error.message),{code:error.code}):null);
+const withTimeout=(promise,ms,label)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(label+'超时（'+Math.round(ms/1000)+'秒）')),ms);promise.then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});});
 function pose(value){
   const previous=state;
   const emotion=value.emotion&&value.emotion!=='custom'?emotionPatch('plana',value.emotion,value.intensity??state.intensity):{};
@@ -394,9 +395,10 @@ async function boot(){
   extras=createExtras({getSettings:()=>settings,patch:value=>{settings=normalizeSettings({...settings,...value});applySettings();},onChat:()=>showComposer(true)});
   extras.applyTheme();
   const startup=extras.showStartup();
+  const bootStart=performance.now();
   let bootStage='准备',bootFinished=false;
   window.__bootStage=()=>bootStage;
-  const watchdog=setInterval(()=>{if(bootFinished)return;const text='仍在启动：'+bootStage;if(!$('startup').hidden)$('startup-text').textContent=text;else $('loading').textContent=text;},1500);
+  const watchdog=setInterval(()=>{if(bootFinished)return;let extra='';try{const info=native?.diag?.();if(info)extra=' · 待回'+info.waiting+' 主线程'+info.mainAgeMs+'ms 已回'+info.results;}catch{}const text='仍在启动：'+bootStage+' '+Math.round((performance.now()-bootStart)/1000)+'s'+extra;if(!$('startup').hidden)$('startup-text').textContent=text;else $('loading').textContent=text;},1500);
   try{
     bootStage='读取界面目录';catalog=await fetch('/catalog.json').then(r=>r.json());
     state={character:'plana',revision:0,expression:'00',mouthMode:'auto',mouth:0,closedMouth:'Mouth_01',openMouth:'Mouth_04',gazeX:0,gazeY:0,zoom:settings.zoom,x:settings.modelX,y:settings.modelY,subtitle:'',emotion:'neutral',intensity:.3,halo:'auto',headTilt:0,bodyLean:0,haloLift:0,haloRotation:0,blush:-1,sweat:-1,tears:-1,flip:settings.flip};
@@ -427,8 +429,9 @@ async function boot(){
       },onError:()=>diagnostic('proactive_failed',{errorType:'RequestError'})});
     document.addEventListener('pointerdown',()=>{proactive.touch();extras?.touch();},{passive:true});$('message').addEventListener('input',()=>{proactive.touch();extras?.touch();});
     bootStage='渲染角色与控制';$('bubble').hidden=false;renderer.update(state,catalog);installControls();installExtraControls();enhanceSelects();touchControls();applySettings();setInterval(refreshPickers,400);
-    bootStage='同步原生设置';await syncNativeSettings();bootStage='读取接口设置';renderApi(await network('/local-api/settings'));
-    bootStage='读取视觉与语音设置';try{renderVision(await network('/local-api/vision'));renderSpeech(await network('/local-api/speech'));}catch(error){status(error.message);}
+    bootStage='同步原生设置';await withTimeout(syncNativeSettings(),8000,'原生设置同步').catch(error=>{diagnostic('boot_step_failed',{stage:'settings',errorType:error.name||'Error'});status(error.message);});
+    bootStage='读取接口设置';try{renderApi(await withTimeout(network('/local-api/settings'),8000,'读取接口设置'));}catch(error){diagnostic('boot_step_failed',{stage:'api',errorType:error.name||'Error'});status(error.message);}
+    bootStage='读取视觉与语音设置';try{renderVision(await withTimeout(network('/local-api/vision'),8000,'读取视觉设置'));renderSpeech(await withTimeout(network('/local-api/speech'),8000,'读取语音设置'));}catch(error){status(error.message);}
     setInterval(()=>{
       if(paused||backgrounded)return;
       if(Date.now()-lastSample>=settings.awarenessPollSeconds*1000){lastSample=Date.now();try{observation=observationAllowed()?JSON.parse(native.observation()):null;}catch{observation=null;}if(!observationAllowed())agent.clearMemory();}

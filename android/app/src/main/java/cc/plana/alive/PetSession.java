@@ -25,7 +25,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 final class PetSession {
-    static final String HOME="https://appassets.androidplatform.net/index.html",CLOUD="http://8.156.38.132",VERSION="0.4.3";
+    static final String HOME="https://appassets.androidplatform.net/index.html",CLOUD="http://8.156.38.132",VERSION="0.4.4";
     private static PetSession instance;
     final Context context;final WebView web;final SharedPreferences prefs;
     final ClientLog log;
@@ -44,6 +44,9 @@ final class PetSession {
     final Object identityGate=new Object();
     private final AudioManager audioManager;private final AudioFocusRequest audioFocus;
     boolean loaded=false,overlay=false,pauseRequested=false;
+    volatile long mainTickAt=android.os.SystemClock.elapsedRealtime();
+    volatile String lastRoute="";
+    volatile int results=0;
     long keepTaskUntil=0;
     String pendingShortcut;
     static PetSession get(Context c){if(instance==null)instance=new PetSession(c.getApplicationContext());return instance;}
@@ -90,6 +93,7 @@ final class PetSession {
             @Override public boolean onRenderProcessGone(WebView v,android.webkit.RenderProcessGoneDetail d){log.add("web_renderer_gone");message("角色画面已停止，请关闭后重新打开应用。");return true;}
         });
         web.loadUrl(HOME);
+        main.post(new Runnable(){@Override public void run(){mainTickAt=android.os.SystemClock.elapsedRealtime();main.postDelayed(this,500);}});
     }
     static final class UriCheck{
         final boolean allowed;final String path;
@@ -135,6 +139,7 @@ final class PetSession {
         prefs.edit().putString("cookies",new JSONObject(cookies).toString()).apply();
     }
     void result(String id,JSONObject value,String error){
+        results++;
         String code=errorCodes.remove(id);String encoded=error==null?"null":JSONObject.quote(error);
         if(error!=null&&code!=null)try{encoded=new JSONObject().put("message",error).put("code",code).toString();}catch(Exception ignored){}
         final String failure=encoded;main.post(()->evaluate("window.nativeResult&&nativeResult("+JSONObject.quote(id)+","+(value==null?"null":value.toString())+","+failure+")"));
@@ -208,10 +213,12 @@ final class PetSession {
         @JavascriptInterface public void log(String event,String details){try{PetSession.this.log.add(event,new JSONObject(details));}catch(Exception ignored){}}
         @JavascriptInterface public String logs(){return PetSession.this.log.snapshot();}
         @JavascriptInterface public String info(){return "{\"version\":\""+VERSION+"\",\"platform\":\"android\"}";}
+        @JavascriptInterface public String diag(){try{return new JSONObject().put("waiting",waiting.size()).put("lastRoute",lastRoute).put("results",results).put("mainAgeMs",android.os.SystemClock.elapsedRealtime()-mainTickAt).put("loaded",loaded).put("pause",pauseRequested).put("overlay",overlay).toString();}catch(Exception e){return "{}";}}
         @JavascriptInterface public String observation(){try{return AwarenessService.instance==null?"null":String.valueOf(AwarenessService.instance.snapshot(false));}catch(Exception e){return "null";}}
         @JavascriptInterface public boolean accessibility(){return AwarenessService.instance!=null;}
         @JavascriptInterface public void cancel(String id){if(waiting.contains(id))cancelled.add(id);HttpURLConnection c=connections.remove(id);if(c!=null)c.disconnect();Socket socket=webSockets.remove(id);if(socket!=null)try{socket.close();}catch(Exception ignored){}main.post(()->{android.app.AlertDialog dialog=toolDialogs.remove(id);if(dialog!=null){dialog.dismiss();finishLocal(id,null,"已停止");}});}
         @JavascriptInterface public void request(String id,String route,String body){
+            lastRoute=route;
             if(id==null||!id.matches("[a-zA-Z0-9-]{1,80}"))return;
             boolean get=body==null||body.equals("null");
             boolean localRoute=(get?Arrays.asList("/local-api/settings","/local-api/vision","/local-api/speech","/local/device/state","/local/device/update/check"):Arrays.asList("/local-api/settings","/local-api/chat","/local-api/vision","/local-api/speech","/local-api/models","/local-api/vision/models","/local-api/speech/models","/local/device/settings","/local/device/context","/local/device/visual","/local/device/speech","/local/device/tool")).contains(route);

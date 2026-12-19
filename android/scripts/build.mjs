@@ -12,7 +12,7 @@ const run=(name,args,cwd=work)=>execFileSync(name,args,{cwd,stdio:'inherit',wind
 const generated=path.join(work,'generated'),classes=path.join(work,'classes'),dex=path.join(work,'dex');for(const dir of [generated,classes,dex])fs.mkdirSync(dir,{recursive:true});
 const unsigned=path.join(work,'unsigned.apk');
 const manifest=path.join(work,'AndroidManifest.xml');fs.writeFileSync(manifest,fs.readFileSync(path.join(android,'app/src/main/AndroidManifest.xml'),'utf8').replace('<manifest ', '<manifest package="cc.plana.alive" '));
-run(path.join(tools,'aapt.exe'),['package','-f','-M',manifest,'-S',path.join(android,'app/src/main/res'),'-A',path.join(android,'app/src/main/assets'),'-I',jar,'-F',unsigned,'-J',generated,'--min-sdk-version','26','--target-sdk-version','35','--version-code','18','--version-name','0.4.3','--custom-package','cc.plana.alive']);
+run(path.join(tools,'aapt.exe'),['package','-f','-M',manifest,'-S',path.join(android,'app/src/main/res'),'-A',path.join(android,'app/src/main/assets'),'-I',jar,'-F',unsigned,'-J',generated,'--min-sdk-version','26','--target-sdk-version','35','--version-code','19','--version-name','0.4.4','--custom-package','cc.plana.alive']);
 const files=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(path.join(dir,e.name)):e.name.endsWith('.java')?[path.join(dir,e.name)]:[]);
 run('javac',['-encoding','UTF-8','--release','8','-classpath',jar,'-d',classes,...files(path.join(android,'app/src/main/java')),...files(generated)]);
 run('jar',['--create','--file',path.join(work,'classes.jar'),'-C',classes,'.']);
@@ -32,7 +32,7 @@ if(!fs.existsSync(keyfile)){
     if(!fs.existsSync(passwordFile))fs.writeFileSync(passwordFile,crypto.randomBytes(24).toString('base64'),{mode:0o600});
     run('keytool',['-genkeypair','-keystore',keyfile,'-storepass:file',passwordFile,'-keypass:file',passwordFile,'-storetype','PKCS12','-alias','plana','-keyalg','RSA','-keysize','3072','-validity','10000','-dname','CN=PLANA ALIVE Android']);
 }
-const output=path.join(release,'PlanaAlive-Android-0.4.3.apk');
+const output=path.join(release,'PlanaAlive-Android-0.4.4.apk');
 run('java',['-jar',path.join(tools,'lib/apksigner.jar'),'sign','--ks',keyfile,'--ks-pass','file:'+passwordFile,'--out',output,aligned]);
 run('java',['-jar',path.join(tools,'lib/apksigner.jar'),'verify','--verbose',output]);
 console.log(output);console.log('SHA256 '+crypto.createHash('sha256').update(fs.readFileSync(output)).digest('hex'));
