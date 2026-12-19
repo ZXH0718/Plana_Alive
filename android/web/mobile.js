@@ -394,10 +394,13 @@ async function boot(){
   extras=createExtras({getSettings:()=>settings,patch:value=>{settings=normalizeSettings({...settings,...value});applySettings();},onChat:()=>showComposer(true)});
   extras.applyTheme();
   const startup=extras.showStartup();
+  let bootStage='准备',bootFinished=false;
+  window.__bootStage=()=>bootStage;
+  const watchdog=setInterval(()=>{if(bootFinished)return;const text='仍在启动：'+bootStage;if(!$('startup').hidden)$('startup-text').textContent=text;else $('loading').textContent=text;},1500);
   try{
-    catalog=await fetch('/catalog.json').then(r=>r.json());
+    bootStage='读取界面目录';catalog=await fetch('/catalog.json').then(r=>r.json());
     state={character:'plana',revision:0,expression:'00',mouthMode:'auto',mouth:0,closedMouth:'Mouth_01',openMouth:'Mouth_04',gazeX:0,gazeY:0,zoom:settings.zoom,x:settings.modelX,y:settings.modelY,subtitle:'',emotion:'neutral',intensity:.3,halo:'auto',headTilt:0,bodyLean:0,haloLift:0,haloRotation:0,blush:-1,sweat:-1,tears:-1,flip:settings.flip};
-    renderer=new PresenterRenderer($('canvas'),message=>{$('loading').textContent=message;});renderer.desktop.configure({headpat:true,mouseTracking:false,clickThrough:false});
+    bootStage='创建角色渲染器';renderer=new PresenterRenderer($('canvas'),message=>{$('loading').textContent=message;});renderer.desktop.configure({headpat:true,mouseTracking:false,clickThrough:false});
     lifetime=new ReplyLifetime({readState:()=>state,pose:async value=>pose(value),timing:()=>({silentMaxMs:settings.subtitleSeconds*1000,audioTailMs:settings.subtitleTail*1000}),onError:e=>status(e.message)});
     const mouth=new SpeechMouth();audio=new AudioDriver({mouth:(amount,features)=>{if(state&&!paused)pose(mouth.sample(state,amount,features,performance.now()));},meter:()=>{},status:()=>{}});
     conversation=new Conversation({request,textWhileWaiting:true,pose:async value=>pose(value),prepare:async()=>{await audio.ensureContext();},stop:halt,status,reply:entry,begin:voice=>{if(voice){lifetime.expectAudio();renderer.performance.prepare();}},failed:()=>{sendFailed=true;lifetime.audioEnded();},
@@ -423,17 +426,18 @@ async function boot(){
         return true;
       },onError:()=>diagnostic('proactive_failed',{errorType:'RequestError'})});
     document.addEventListener('pointerdown',()=>{proactive.touch();extras?.touch();},{passive:true});$('message').addEventListener('input',()=>{proactive.touch();extras?.touch();});
-    $('bubble').hidden=false;renderer.update(state,catalog);installControls();installExtraControls();enhanceSelects();touchControls();applySettings();setInterval(refreshPickers,400);
-    await syncNativeSettings();renderApi(await network('/local-api/settings'));
-    try{renderVision(await network('/local-api/vision'));renderSpeech(await network('/local-api/speech'));}catch(error){status(error.message);}
+    bootStage='渲染角色与控制';$('bubble').hidden=false;renderer.update(state,catalog);installControls();installExtraControls();enhanceSelects();touchControls();applySettings();setInterval(refreshPickers,400);
+    bootStage='同步原生设置';await syncNativeSettings();bootStage='读取接口设置';renderApi(await network('/local-api/settings'));
+    bootStage='读取视觉与语音设置';try{renderVision(await network('/local-api/vision'));renderSpeech(await network('/local-api/speech'));}catch(error){status(error.message);}
     setInterval(()=>{
       if(paused||backgrounded)return;
       if(Date.now()-lastSample>=settings.awarenessPollSeconds*1000){lastSample=Date.now();try{observation=observationAllowed()?JSON.parse(native.observation()):null;}catch{observation=null;}if(!observationAllowed())agent.clearMemory();}
       proactive.tick().catch(()=>{});reminders?.tick();const info=proactive.inspect();$('awareness-status').textContent=`${info.reason} · 未获回应 ${info.unanswered}/${info.unansweredLimit} 次 · 已判断 ${info.checks} 次`;
     },1000);
-    if(paused){renderer.state=null;startup.complete();}else connect().finally(()=>{startup.complete();if(!paused)announcement();});
+    bootStage='连接聊天通道';
+    if(paused){renderer.state=null;bootFinished=true;clearInterval(watchdog);startup.complete();}else connect().finally(()=>{bootFinished=true;clearInterval(watchdog);startup.complete();if(!paused)announcement();});
     window.mobileDiagnostics=()=>({...renderer.diagnostics(),state,connected,busy,pending:pending.size,mode:isOverlay?'overlay':'app',initiative:proactive.inspect()});
     diagnostic('web_ready');
-  }catch(error){diagnostic('boot_failed',{errorType:error.name||'Error'});$('loading').textContent='启动失败：'+error.message;}
+  }catch(error){diagnostic('boot_failed',{errorType:error.name||'Error'});bootFinished=true;clearInterval(watchdog);$('startup').hidden=false;$('startup-text').textContent='启动失败：'+error.message;$('loading').textContent='启动失败：'+error.message;}
 }
 installLogControls();boot();
