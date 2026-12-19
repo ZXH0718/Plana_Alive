@@ -25,7 +25,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 final class PetSession {
-    static final String HOME="https://appassets.androidplatform.net/index.html",CLOUD="http://8.156.38.132",VERSION="0.4.2";
+    static final String HOME="https://appassets.androidplatform.net/index.html",CLOUD="http://8.156.38.132",VERSION="0.4.3";
     private static PetSession instance;
     final Context context;final WebView web;final SharedPreferences prefs;
     final ClientLog log;
@@ -84,7 +84,7 @@ final class PetSession {
                     return new WebResourceResponse(mime,"UTF-8",200,"OK",headers,context.getAssets().open("web"+file));
                 }catch(Exception e){return denied();}
             }
-            @Override public void onPageFinished(WebView v,String url){if(HOME.equals(url)){loaded=true;mode();if(pauseRequested)pause();if(pendingShortcut!=null){String name=pendingShortcut;pendingShortcut=null;evaluate("window.mobileShortcut&&mobileShortcut("+JSONObject.quote(name)+")");}}}
+            @Override public void onPageFinished(WebView v,String url){if(HOME.equals(url))pageLoaded();}
             @Override public void onReceivedError(WebView v,WebResourceRequest r,android.webkit.WebResourceError e){try{log.add("web_resource_error",new JSONObject().put("source","webview").put("errorType","LoadError"));}catch(Exception ignored){}}
             @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse response){try{log.add("web_resource_http",new JSONObject().put("status",response.getStatusCode()));}catch(Exception ignored){}}
             @Override public boolean onRenderProcessGone(WebView v,android.webkit.RenderProcessGoneDetail d){log.add("web_renderer_gone");message("角色画面已停止，请关闭后重新打开应用。");return true;}
@@ -107,7 +107,15 @@ final class PetSession {
     void back(){evaluate("window.mobileBack&&mobileBack()");}
     void shortcut(String name){if(name==null||!name.matches("[a-z]{1,20}"))return;if(loaded)evaluate("window.mobileShortcut&&mobileShortcut("+JSONObject.quote(name)+")");else pendingShortcut=name;}
     void message(String text){Toast.makeText(context,text,Toast.LENGTH_LONG).show();}
-    void evaluate(String script){if(loaded)web.evaluateJavascript(script,null);}
+    private void pageLoaded(){
+        loaded=true;
+        List<String> queued;synchronized(pendingScripts){queued=new ArrayList<>(pendingScripts);pendingScripts.clear();}
+        for(String script:queued)web.evaluateJavascript(script,null);
+        mode();if(pauseRequested)pause();
+        if(pendingShortcut!=null){String name=pendingShortcut;pendingShortcut=null;evaluate("window.mobileShortcut&&mobileShortcut("+JSONObject.quote(name)+")");}
+    }
+    final List<String> pendingScripts=Collections.synchronizedList(new ArrayList<>());
+    void evaluate(String script){if(loaded)web.evaluateJavascript(script,null);else pendingScripts.add(script);}
     synchronized String cookieHeader(){StringBuilder out=new StringBuilder();for(Map.Entry<String,String> entry:cookies.entrySet())out.append(entry.getKey()).append('=').append(entry.getValue()).append("; ");return out.toString();}
     synchronized boolean hasDevice(){return cookies.containsKey("plana_device");}
     int sendHeaders(HttpURLConnection c,boolean get,String body,String id)throws IOException{
