@@ -22,6 +22,16 @@
 
 官方许可参考：<https://github.com/EsotericSoftware/spine-runtimes/blob/4.2/LICENSE>。此链接供查找上游条款使用，不代表仓库中的运行库已经核对为该版本。
 
+## 本机离线语音
+
+Android 客户端 0.4.0 起的「本机离线语音」使用以下第三方内容，均不适用本项目的 PolyForm Noncommercial 许可证：
+
+- [gpt-sovits-onnx-rs](https://github.com/bailu-dev/gpt-sovits-onnx-rs)（MIT License，Copyright (c) 2025 null-define）：`android/speech-engine/plana_speech_jni.rs` 改编自其示例 `examples/gpt_sovits_demo_jni.rs`，并用其 ONNX 导出与优化脚本生成随附语音模型；
+- ONNX Runtime（MIT License）：随 APK 分发的 `libonnxruntime.so` 取自 `onnxruntime-android` 1.30.0；
+- GPT-SoVITS（MIT License）模型权重，以及随附的英文 G2P 模型与 [jpreprocess](https://github.com/jpreprocess/jpreprocess) 日语词典（`g2p_ja/`，其发布包内含许可说明）。
+
+语音模型与原生库不在本仓库中提交，仅随构建产物分发；使用与再分发须遵守各自上游许可及模型说明。
+
 ## 软件依赖
 
 Electron、Tauri、React、Vite、Lucide 及 Node.js / Rust 生态中的其他直接、间接依赖，分别遵循其上游许可证。具体依赖与版本请查看对应的 `package.json`、`package-lock.json`、`Cargo.toml`、`Cargo.lock` 和已安装依赖内的许可文件。
