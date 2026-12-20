@@ -1,4 +1,4 @@
-﻿.gradle/
+.gradle/
 local.properties
 **/build/
 release/
@@ -9,3 +9,5 @@ app/src/main/assets/web/
 app/src/main/assets/speech/
 native/
 speech/
+asr-model/
+app/src/main/assets/asr/

@@ -25,7 +25,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 final class PetSession {
-    static final String HOME="https://appassets.androidplatform.net/index.html",CLOUD="http://8.156.38.132",VERSION="0.4.5";
+    static final String HOME="https://appassets.androidplatform.net/index.html",CLOUD="http://8.156.38.132",VERSION="0.4.6";
     private static PetSession instance;
     final Context context;final WebView web;final SharedPreferences prefs;
     final ClientLog log;
@@ -33,6 +33,7 @@ final class PetSession {
     final VisionApi visionApi;
     final SpeechApi speechApi;
     final UpdateManager updateManager;
+    final Asr asr;
     final ConcurrentHashMap<String,android.app.AlertDialog> toolDialogs=new ConcurrentHashMap<>();
     final ConcurrentHashMap<String,String> errorCodes=new ConcurrentHashMap<>();
     final ConcurrentHashMap<String,Socket> webSockets=new ConcurrentHashMap<>();
@@ -52,7 +53,7 @@ final class PetSession {
     static PetSession get(Context c){if(instance==null)instance=new PetSession(c.getApplicationContext());return instance;}
     static boolean observing(){return instance!=null&&!instance.pauseRequested&&(instance.overlay||MainActivity.current!=null);}
     @SuppressWarnings("SetJavaScriptEnabled") private PetSession(Context c){
-        context=c;log=new ClientLog(c);prefs=c.getSharedPreferences("plana",Context.MODE_PRIVATE);customApi=new CustomApi(c);visionApi=new VisionApi(c);speechApi=new SpeechApi(c);updateManager=new UpdateManager(c);
+        context=c;log=new ClientLog(c);prefs=c.getSharedPreferences("plana",Context.MODE_PRIVATE);customApi=new CustomApi(c);visionApi=new VisionApi(c);speechApi=new SpeechApi(c);updateManager=new UpdateManager(c);asr=new Asr(c);
         try{JSONObject saved=new JSONObject(prefs.getString("cookies","{}"));Iterator<String> keys=saved.keys();while(keys.hasNext()){String key=keys.next();cookies.put(key,saved.getString(key));}}catch(Exception ignored){}
         audioManager=(AudioManager)c.getSystemService(Context.AUDIO_SERVICE);
         audioFocus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
@@ -218,6 +219,12 @@ final class PetSession {
         @JavascriptInterface public void speechWarm(){LocalSpeech.warm();}
         @JavascriptInterface public String observation(){try{return AwarenessService.instance==null?"null":String.valueOf(AwarenessService.instance.snapshot(false));}catch(Exception e){return "null";}}
         @JavascriptInterface public boolean accessibility(){return AwarenessService.instance!=null;}
+        @JavascriptInterface public void asrStart(){asr.start();}
+        @JavascriptInterface public void asrStop(){asr.stop();}
+        @JavascriptInterface public void asrCancel(){asr.cancel();}
+        @JavascriptInterface public String asrPoll(){return asr.poll();}
+        @JavascriptInterface public boolean asrPermission(){return asr.permitted();}
+        @JavascriptInterface public void asrRequest(){main.post(()->{if(MainActivity.current!=null)MainActivity.current.requestMicrophone();else asr.start();});}
         @JavascriptInterface public void cancel(String id){if(waiting.contains(id))cancelled.add(id);HttpURLConnection c=connections.remove(id);if(c!=null)c.disconnect();Socket socket=webSockets.remove(id);if(socket!=null)try{socket.close();}catch(Exception ignored){}main.post(()->{android.app.AlertDialog dialog=toolDialogs.remove(id);if(dialog!=null){dialog.dismiss();finishLocal(id,null,"已停止");}});}
         @JavascriptInterface public void request(String id,String route,String body){
             lastRoute=route;

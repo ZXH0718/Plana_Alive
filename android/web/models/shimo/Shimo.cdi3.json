@@ -1,0 +1,350 @@
+{
+	"Version": 3,
+	"Parameters": [
+		{
+			"Id": "ParamTresses",
+			"GroupId": "",
+			"Name": "Tresses"
+		},
+		{
+			"Id": "ParamRibbon",
+			"GroupId": "",
+			"Name": "Ribbon"
+		},
+		{
+			"Id": "ParamHold",
+			"GroupId": "",
+			"Name": "Hold"
+		},
+		{
+			"Id": "ParamCrouch",
+			"GroupId": "",
+			"Name": "Crouch"
+		},
+		{
+			"Id": "ParamBow",
+			"GroupId": "",
+			"Name": "Bow"
+		},
+		{
+			"Id": "ParamUp",
+			"GroupId": "",
+			"Name": "Up"
+		},
+		{
+			"Id": "ParamFloat",
+			"GroupId": "",
+			"Name": "Float"
+		},
+		{
+			"Id": "ParamBreath",
+			"GroupId": "",
+			"Name": "Breath"
+		},
+		{
+			"Id": "ParamFringe",
+			"GroupId": "",
+			"Name": "Fringe"
+		},
+		{
+			"Id": "ParamSoften",
+			"GroupId": "",
+			"Name": "Soften"
+		},
+		{
+			"Id": "ParamBlink",
+			"GroupId": "",
+			"Name": "Blink"
+		},
+		{
+			"Id": "ParamCuffR",
+			"GroupId": "",
+			"Name": "CuffR"
+		},
+		{
+			"Id": "ParamHemR",
+			"GroupId": "",
+			"Name": "HemR"
+		},
+		{
+			"Id": "ParamPetalR",
+			"GroupId": "",
+			"Name": "PetalR"
+		},
+		{
+			"Id": "ParamCharmR",
+			"GroupId": "",
+			"Name": "CharmR"
+		},
+		{
+			"Id": "ParamCuffL",
+			"GroupId": "",
+			"Name": "CuffL"
+		},
+		{
+			"Id": "ParamHemL",
+			"GroupId": "",
+			"Name": "HemL"
+		},
+		{
+			"Id": "ParamPetalL",
+			"GroupId": "",
+			"Name": "PetalL"
+		},
+		{
+			"Id": "ParamCharmL",
+			"GroupId": "",
+			"Name": "CharmL"
+		},
+		{
+			"Id": "ParamBagR",
+			"GroupId": "",
+			"Name": "BagR"
+		},
+		{
+			"Id": "ParamSilkR",
+			"GroupId": "",
+			"Name": "SilkR"
+		},
+		{
+			"Id": "ParamLocksR",
+			"GroupId": "",
+			"Name": "LocksR"
+		},
+		{
+			"Id": "ParamBraidR",
+			"GroupId": "",
+			"Name": "BraidR"
+		},
+		{
+			"Id": "ParamLeanR",
+			"GroupId": "",
+			"Name": "LeanR"
+		},
+		{
+			"Id": "ParamLookR",
+			"GroupId": "",
+			"Name": "LookR"
+		},
+		{
+			"Id": "ParamHangR",
+			"GroupId": "",
+			"Name": "HangR"
+		},
+		{
+			"Id": "ParamBagL",
+			"GroupId": "",
+			"Name": "BagL"
+		},
+		{
+			"Id": "ParamSilkL",
+			"GroupId": "",
+			"Name": "SilkL"
+		},
+		{
+			"Id": "ParamLocksL",
+			"GroupId": "",
+			"Name": "LocksL"
+		},
+		{
+			"Id": "ParamBraidL",
+			"GroupId": "",
+			"Name": "BraidL"
+		},
+		{
+			"Id": "ParamLeanL",
+			"GroupId": "",
+			"Name": "LeanL"
+		},
+		{
+			"Id": "ParamLookL",
+			"GroupId": "",
+			"Name": "LookL"
+		},
+		{
+			"Id": "ParamHangL",
+			"GroupId": "",
+			"Name": "HangL"
+		},
+		{
+			"Id": "ParamTorso",
+			"GroupId": "",
+			"Name": "Torso"
+		},
+		{
+			"Id": "ParamStepR",
+			"GroupId": "",
+			"Name": "StepR"
+		},
+		{
+			"Id": "ParamStepL",
+			"GroupId": "",
+			"Name": "StepL"
+		},
+		{
+			"Id": "ParamSkirt",
+			"GroupId": "",
+			"Name": "Skirt"
+		},
+		{
+			"Id": "ParamCarry",
+			"GroupId": "",
+			"Name": "Carry"
+		},
+		{
+			"Id": "ParamAngleZ",
+			"GroupId": "",
+			"Name": "AngleZ"
+		},
+		{
+			"Id": "ParamThighL",
+			"GroupId": "ParamGroupSkeleton",
+			"Name": "ThighL"
+		},
+		{
+			"Id": "ParamShinL",
+			"GroupId": "ParamGroupSkeleton",
+			"Name": "ShinL"
+		},
+		{
+			"Id": "ParamFootL",
+			"GroupId": "ParamGroupSkeleton",
+			"Name": "FootL"
+		},
+		{
+			"Id": "ParamShoulderL",
+			"GroupId": "ParamGroupSkeleton",
+			"Name": "ShoulderL"
+		},
+		{
+			"Id": "ParamElbowL",
+			"GroupId": "ParamGroupSkeleton",
+			"Name": "ElbowL"
+		},
+		{
+			"Id": "ParamWristL",
+			"GroupId": "ParamGroupSkeleton",
+			"Name": "WristL"
+		},
+		{
+			"Id": "ParamThighR",
+			"GroupId": "ParamGroupSkeleton",
+			"Name": "ThighR"
+		},
+		{
+			"Id": "ParamShinR",
+			"GroupId": "ParamGroupSkeleton",
+			"Name": "ShinR"
+		},
+		{
+			"Id": "ParamFootR",
+			"GroupId": "ParamGroupSkeleton",
+			"Name": "FootR"
+		},
+		{
+			"Id": "ParamShoulderR",
+			"GroupId": "ParamGroupSkeleton",
+			"Name": "ShoulderR"
+		},
+		{
+			"Id": "ParamElbowR",
+			"GroupId": "ParamGroupSkeleton",
+			"Name": "ElbowR"
+		},
+		{
+			"Id": "ParamWristR",
+			"GroupId": "ParamGroupSkeleton",
+			"Name": "WristR"
+		}
+	],
+	"ParameterGroups": [
+		{
+			"Id": "ParamGroupSkeleton",
+			"GroupId": "",
+			"Name": "Skeleton"
+		}
+	],
+	"Parts": [],
+	"Drawables": [
+		{
+			"Id": "ArtMeshHeadwear",
+			"Name": "headwear halo A6"
+		},
+		{
+			"Id": "ArtMeshHeadwear2",
+			"Name": "headwear flower A4"
+		},
+		{
+			"Id": "ArtMeshFrontHair",
+			"Name": "front hair A2"
+		},
+		{
+			"Id": "ArtMeshFrontHair2",
+			"Name": "hair front braid A5"
+		},
+		{
+			"Id": "ArtMeshLayer",
+			"Name": "closed eyelid A7"
+		},
+		{
+			"Id": "ArtMeshFace",
+			"Name": "face A1"
+		},
+		{
+			"Id": "ArtMeshHandwearL",
+			"Name": "arm left hand B5"
+		},
+		{
+			"Id": "ArtMeshHandwearR",
+			"Name": "arm right hand B3"
+		},
+		{
+			"Id": "ArtMeshTopwear",
+			"Name": "top bag B4"
+		},
+		{
+			"Id": "ArtMeshHandwearL2",
+			"Name": "arm left sleeve C2"
+		},
+		{
+			"Id": "ArtMeshHandwearR2",
+			"Name": "arm right sleeve C1"
+		},
+		{
+			"Id": "ArtMeshTopwear2",
+			"Name": "top kimono B1"
+		},
+		{
+			"Id": "ArtMeshBottomwear",
+			"Name": "bottom skirt B2"
+		},
+		{
+			"Id": "ArtMeshFootwearR",
+			"Name": "foot right D6"
+		},
+		{
+			"Id": "ArtMeshFootwearL",
+			"Name": "foot left D3"
+		},
+		{
+			"Id": "ArtMeshLegwearR",
+			"Name": "leg right shin D5"
+		},
+		{
+			"Id": "ArtMeshLegwearL",
+			"Name": "leg left shin D2"
+		},
+		{
+			"Id": "ArtMeshLegwearR2",
+			"Name": "leg right thigh D4"
+		},
+		{
+			"Id": "ArtMeshLegwearL2",
+			"Name": "leg left thigh D1"
+		},
+		{
+			"Id": "ArtMeshBackHair",
+			"Name": "back hair A3"
+		}
+	]
+}

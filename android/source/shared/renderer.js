@@ -6,6 +6,7 @@ import { SpeechPerformance, closedMouthFor } from './speech-performance.js';
 import { DesktopInteraction } from './desktop-interaction.js';
 import { createAtlasManager, stabilizeClothing, renderDimensions } from './render-quality.js';
 import { hitRenderedCharacter } from './hit-region.js';
+import { loadCubismModel, cubismPlayer } from './live2d.js';
 export class PresenterRenderer {
   constructor(canvas, report) {
     this.canvas = canvas;
@@ -39,6 +40,27 @@ export class PresenterRenderer {
     const generation = ++this.generation;
     this.active = null;
     this.report('正在载入' + meta.name + '…');
+    if (meta.format === 'cubism' || typeof meta.model === 'string') {
+      if (this.live2dLayer) this.live2dLayer.style.display = 'none';
+      let player = this.live2dCache?.get(character);
+      if (!player) {
+        const payload = await loadCubismModel(typeof meta.model === 'string' ? meta.model : `/models/${character}/${meta.file || 'model'}.model3.json`);
+        if (generation !== this.generation) return;
+        player = await cubismPlayer(payload);
+        player.surface.className = 'live2d-canvas';
+        player.surface.setAttribute('aria-hidden', 'true');
+        this.canvas.parentNode.insertBefore(player.surface, this.canvas);
+        (this.live2dCache ??= new Map()).set(character, player);
+      }
+      if (generation !== this.generation) return;
+      this.live2dLayer = player.surface;
+      player.surface.style.display = 'block';
+      this.active = { character, meta, cubism: player, offset: { ...player.offset }, size: { ...player.size }, frameCount: 0,
+        expression: this.state?.expression || '00', petHeld: false, speechMouths: new Set(), speechPhases: [], lastSpeechPhase: 'idle' };
+      this.report('');
+      return;
+    }
+    if (this.live2dLayer) this.live2dLayer.style.display = 'none';
     if (!this.cache.has(character)) {
       const s = window.spine;
       const manager = createAtlasManager(s, this.gl);
@@ -88,10 +110,20 @@ export class PresenterRenderer {
     }
   }
 
-  hitTest(x,y,padding=8) { return hitRenderedCharacter(this.canvas,this.gl,x,y,padding); }
+  hitTest(x,y,padding=8) {
+    const box = this.active?.cubism && this.regions?.model;
+    if (box) return x >= box.x - padding && x <= box.x + box.width + padding && y >= box.y - padding && y <= box.y + box.height + padding;
+    return hitRenderedCharacter(this.canvas,this.gl,x,y,padding);
+  }
 
   action(action) {
     if(this.transitionActive&&(action==='blink'||action==='pat'))return;
+    if (this.active?.cubism) {
+      if (action === 'reset') { this.performance.reset(); this.expressivePose.reset(); this.patUntil = 0; }
+      if (action === 'pat') this.patUntil = performance.now() + 1600;
+      this.active.cubism.action(action);
+      return;
+    }
     if (action === 'blink') this.blink();
     if (action === 'pat' && this.active) {
       const a = this.active;
@@ -114,6 +146,14 @@ export class PresenterRenderer {
 
   resetForWake() {
     const a=this.active;if(!a)return;
+    if (a.cubism) {
+      a.cubism.action('reset');
+      this.desktop.pointer=null;this.desktop.petHeld=false;
+      this.desktop.petTarget=0;this.desktop.petValue=0;
+      this.blinkUntil=0;this.patUntil=0;this.nextBlink=performance.now()+2400;
+      this.expressivePose.reset();
+      return;
+    }
     // A suspended blink/pat/look clip must not survive into the arriving pose.
     // Preserve the idle track's time, rather than restarting the whole character.
     a.semantic.restore();
@@ -131,6 +171,7 @@ export class PresenterRenderer {
   blink() {
     if (!this.active || this.patUntil || this.transitionActive) return;
     const a = this.active;
+    if (a.cubism) { a.cubism.action('blink'); return; }
     if (a.skeleton.data.findAnimation('Eye_Close_01')) {
       a.animation.setAnimation(2, 'Eye_Close_01', false);
       this.blinkUntil = performance.now() + a.skeleton.data.findAnimation('Eye_Close_01').duration * 1000;
@@ -146,6 +187,7 @@ export class PresenterRenderer {
     const sampled = this.desktop.sample(phaseState, this.regions, dt);
     const interactive = this.transitionActive ? {...sampled,gazeX:0,gazeY:0,desktopPetHeld:false,desktopPetOffset:0,desktopLooking:false} : sampled;
     const a = this.active, state = { ...this.expressivePose.sample(interactive, dt), desktopPetHeld: interactive.desktopPetHeld, desktopPetOffset: interactive.desktopPetOffset, desktopLooking: interactive.desktopLooking }, gl = this.gl, canvas = this.canvas;
+    if (a.cubism) { this.frameLive2d(a, state, dt, now, gl, canvas); return; }
     if (Boolean(state.desktopPetHeld) !== Boolean(a.petHeld)) {
       a.petHeld = Boolean(state.desktopPetHeld);
       if (a.petHeld) { this.action('pat'); this.patUntil = Infinity; } else this.patUntil = now;
@@ -231,10 +273,41 @@ export class PresenterRenderer {
     }
   }
 
+  frameLive2d(a, state, dt, _now, gl, canvas) {
+    const { width, height } = renderDimensions(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio, this.desktop.settings.renderScale, this.renderLimit);
+    // Keep the shared transparent WebGL canvas sized too, so its layout box and pointer events stay identical.
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    gl.viewport(0, 0, width, height);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    const aspect = width / height;
+    // Same camera as the Spine renderer, derived from the model's own canvas size.
+    const worldHeight = Math.max(a.size.y * 1.12, a.size.x / aspect * 1.12) / state.zoom;
+    const worldWidth = worldHeight * aspect;
+    const cx = a.offset.x + a.size.x / 2 - state.x * worldWidth * .45;
+    const cy = a.offset.y + a.size.y / 2 + state.y * worldHeight * .45;
+    a.cubism.step(state, dt);
+    a.cubism.draw(width, height, cx, cy, worldWidth, worldHeight, state.flip);
+    const cssWidth = canvas.clientWidth, cssHeight = canvas.clientHeight;
+    const toScreen = (x, y) => ({ x: (state.flip ? .5 - (x - cx) / worldWidth : .5 + (x - cx) / worldWidth) * cssWidth, y: (.5 - (y - cy) / worldHeight) * cssHeight });
+    const top = toScreen(a.offset.x + a.size.x / 2, a.offset.y + a.size.y);
+    top.x += canvas.offsetLeft;
+    const modelHeight = a.size.y / worldHeight * cssHeight, modelWidth = a.size.x / worldWidth * cssWidth;
+    this.regions = { model: { x: top.x - modelWidth / 2, y: top.y, width: modelWidth, height: modelHeight },
+      head: { x: top.x - modelHeight * .12, y: top.y + modelHeight * .12, width: modelHeight * .24, height: modelHeight * .21 } };
+    a.frameCount++;
+    if (a.frameCount % 15 === 0) {
+      canvas.dataset.modelRect = JSON.stringify(this.regions.model); canvas.dataset.headRect = JSON.stringify(this.regions.head);
+      Object.assign(canvas.dataset, { character: a.character, expression: a.expression, format: 'cubism',
+        desktopPetHeld: String(Boolean(state.desktopPetHeld)), desktopPetOffset: String(state.desktopPetOffset || 0),
+        headTilt: String(state.headTilt || 0), emotion: state.emotion || 'custom', mouth: '', speechPhase: state.speechPhase || 'idle',
+        frameCount: String(a.frameCount), gazeX: String(state.gazeX || 0), gazeY: String(state.gazeY || 0) });
+    }
+  }
+
   diagnostics() {
     const a = this.active;
-    return a ? { character: a.character, expression: a.expression, frameCount: a.frameCount,
-      mouth: a.mouthSlot.attachment?.name, speechPhase:this.performance.phase, speechMouths:[...a.speechMouths], speechPhases:a.speechPhases,
+    return a ? { character: a.character, expression: a.expression, frameCount: a.frameCount, format: a.cubism ? 'cubism' : 'spine',
+      mouth: a.cubism ? '' : a.mouthSlot.attachment?.name, speechPhase:this.performance.phase, speechMouths:[...(a.speechMouths || [])], speechPhases:a.speechPhases || [],
       eye: a.eye ? { x: a.eye.x, y: a.eye.y } : null,
       bounds: { offset: a.offset, size: a.size }, glError: this.gl.getError() } : { loading: true };
   }

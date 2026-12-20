@@ -1,0 +1,122 @@
+{
+  "Version": 3,
+  "FileReferences": {
+    "Moc": "Shimo.moc3",
+    "Textures": [
+      "Shimo.4096/texture_00.png"
+    ],
+    "Physics": "Shimo.physics3.json",
+    "DisplayInfo": "Shimo.cdi3.json",
+    "Motions": {
+      "Idle": [
+        {
+          "File": "Shimo.idle2.motion3.json"
+        }
+      ],
+      "Notice": [
+        {
+          "File": "Shimo.notice.motion3.json"
+        }
+      ],
+      "LookLeft": [
+        {
+          "File": "Shimo.lookLeft.motion3.json"
+        }
+      ],
+      "LookRight": [
+        {
+          "File": "Shimo.lookRight.motion3.json"
+        }
+      ],
+      "LookUp": [
+        {
+          "File": "Shimo.lookUp.motion3.json"
+        }
+      ],
+      "Think": [
+        {
+          "File": "Shimo.think.motion3.json"
+        }
+      ],
+      "Nod": [
+        {
+          "File": "Shimo.nod2.motion3.json"
+        }
+      ],
+      "Puzzled": [
+        {
+          "File": "Shimo.puzzled.motion3.json"
+        }
+      ],
+      "LiftBag": [
+        {
+          "File": "Shimo.liftBag.motion3.json"
+        }
+      ],
+      "Step": [
+        {
+          "File": "Shimo.step.motion3.json"
+        }
+      ],
+      "Sway": [
+        {
+          "File": "Shimo.sway2.motion3.json"
+        }
+      ],
+      "Crouch": [
+        {
+          "File": "Shimo.crouch2.motion3.json"
+        }
+      ],
+      "Jump": [
+        {
+          "File": "Shimo.jump.motion3.json"
+        }
+      ],
+      "Land": [
+        {
+          "File": "Shimo.land.motion3.json"
+        }
+      ],
+      "Sigh": [
+        {
+          "File": "Shimo.sigh.motion3.json"
+        }
+      ],
+      "Recover": [
+        {
+          "File": "Shimo.recover.motion3.json"
+        }
+      ],
+      "Held": [
+        {
+          "File": "Shimo.held.motion3.json"
+        }
+      ],
+      "Quiet": [
+        {
+          "File": "Shimo.quiet.motion3.json"
+        }
+      ]
+    }
+  },
+  "Groups": [],
+  "HitAreas": [
+    {
+      "Name": "Head",
+      "Id": "ArtMeshFace"
+    },
+    {
+      "Name": "Body",
+      "Id": "ArtMeshTopwear2"
+    },
+    {
+      "Name": "Bag",
+      "Id": "ArtMeshTopwear"
+    },
+    {
+      "Name": "Halo",
+      "Id": "ArtMeshHeadwear"
+    }
+  ]
+}

@@ -34,6 +34,10 @@ public final class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},10);return;}
         startForegroundService(new Intent(this,PetService.class));moveTaskToBack(true);
     }
-    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==10){if(results.length>0&&results[0]==0)enableOverlay();else PetSession.get(this).message("悬浮模式需要通知按钮来恢复触摸和关闭角色，请允许通知后再开启。");}}
+    void requestMicrophone() {
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 11); return; }
+        PetSession.get(this).evaluate("window.mobileMicrophone&&mobileMicrophone(true)");
+    }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==10){if(results.length>0&&results[0]==0)enableOverlay();else PetSession.get(this).message("悬浮模式需要通知按钮来恢复触摸和关闭角色，请允许通知后再开启。");}else if(request==11){boolean granted=results.length>0&&results[0]==0;PetSession.get(this).evaluate("window.mobileMicrophone&&mobileMicrophone("+granted+")");}}
     @Override public void onBackPressed(){PetSession.get(this).back();}
 }

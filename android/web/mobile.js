@@ -11,6 +11,7 @@ import {createChatChannel} from './chat-channel.js';
 import {createMobileAgent} from './mobile-agent.js';
 import {createReminders,parseReminder,reminderLabel} from './reminders.js';
 import {createExtras} from './extras.js';
+import {createVoice} from './call.js';
 const $=id=>document.getElementById(id),native=window.Android,player=$('audio');
 const channelValue=name=>$(name)?.value||'cloud';
 const setChannel=(name,value)=>{const select=$(name);if(select)select.value=value||'cloud';refreshPickers();};
@@ -19,7 +20,7 @@ const pending=new Map();
 let settings=normalizeSettings();
 try{settings=normalizeSettings(JSON.parse(localStorage.getItem('settings')));}catch{}
 let apiConfig={channel:'cloud'},visionConfig={channel:'cloud'},speechConfig={channel:'cloud'},agent,proactive,activeProactive=false,backgrounded=false,observation=null,lastSample=0,resumeWaiters=[],savingApi=false,extras,reminders;
-let promptPromise,recovery,subtitleClear;
+let promptPromise,recovery,subtitleClear,voice;
 const channel=createChatChannel({network,config:()=>apiConfig,prompt:()=>promptPromise??=fetch('/shared/plana-prompt.json').then(r=>r.json()).then(v=>v.systemPrompt)});
 const command=(name,data={})=>native?.command(name,JSON.stringify(data));
 const diagnostic=(event,details={})=>{try{native?.log?.(event,JSON.stringify(details));}catch{}};
@@ -107,9 +108,9 @@ function showComposer(show){
   $('composer').hidden=!show;command('focus',{value:show});
   if(show)setTimeout(()=>$('message').focus(),150);else $('message').blur();
 }
-function entry(user,reply){const p=document.createElement('p');p.textContent=user==='（普拉娜主动问话）'?`普拉娜 · 主动：${reply}`:`老师：${user}\n普拉娜：${reply}`;$('chat-log').append(p);while($('chat-log').children.length>30)$('chat-log').firstChild.remove();}
+function entry(user,reply){const p=document.createElement('p');p.textContent=user==='（普拉娜主动问话）'?`普拉娜 · 主动：${reply}`:`老师：${user}\n普拉娜：${reply}`;$('chat-log').append(p);while($('chat-log').children.length>30)$('chat-log').firstChild.remove();voice?.onReply?.(user,reply);}
 async function send(event){
-  event?.preventDefault();const text=$('message').value.trim();if(!text||(busy&&!activeProactive))return;
+  event?.preventDefault();voice?.cancelDictation?.();const text=$('message').value.trim();if(!text||(busy&&!activeProactive))return;
   if(settings.remindersEnabled){
     const parsed=parseReminder(text);
     if(parsed){
@@ -132,6 +133,16 @@ async function send(event){
   }
   finally{if(epoch===sendEpoch){busy=false;$('send').disabled=false;}}
 }
+async function sendText(text){
+  if(!text||paused)return false;
+  busy=true;sendFailed=false;const epoch=++sendEpoch;$('send').disabled=true;
+  try{
+    if(!connected){status('尚未连接聊天接口，正在重连…');await connect();if(!connected||epoch!==sendEpoch||paused)return false;}
+    await conversation.run(text,'plana',true,settings.voice);
+    return true;
+  }finally{if(epoch===sendEpoch){busy=false;$('send').disabled=false;}}
+}
+function cancelTurn(){sendEpoch++;halt();busy=false;$('send').disabled=false;}
 async function touchVoice(preview=false){
   if(busy)return;
   renderer.action('pat');if(!preview&&!settings.touchVoice)return;
@@ -173,8 +184,8 @@ function configure(){
   proactive?.touch();if(!settings.agentEnabled||!settings.awarenessEnabled||!settings.windowTextEnabled)agent?.clearMemory();
   syncNativeSettings().catch(e=>status(e.message));
 }
-const settingControls={theme:'theme',accent:'accent',uiFont:'ui-font',reduceMotion:'reduce-motion',modelX:'model-x',modelY:'model-y',flip:'model-flip',headpat:'headpat',subtitleX:'subtitle-x',subtitleY:'subtitle-y',subtitleWidth:'subtitle-width',voice:'voice',touchVoice:'touch-voice',zoom:'zoom',font:'font',subtitles:'subtitles',subtitleLines:'subtitle-lines',subtitleSeconds:'subtitle-seconds',subtitleTail:'subtitle-tail',agentEnabled:'agent-enabled',awarenessEnabled:'awareness-enabled',windowTextEnabled:'window-text',proactiveEnabled:'proactive-enabled',proactiveVoice:'proactive-voice',awarenessPollSeconds:'poll-seconds',proactiveInterval:'check-seconds',proactiveCooldown:'cooldown-seconds',clickEffect:'click-effect',dragEffect:'drag-effect',startupAnimation:'startup-animation',standbyEnabled:'standby-enabled',standbyMinutes:'standby-minutes',remindersEnabled:'reminders-enabled',visionEnabled:'vision-enabled',visionInterval:'vision-interval'};
-function applySettings(){localStorage.setItem('settings',JSON.stringify(settings));document.documentElement.style.setProperty('--subtitle',settings.font+'px');document.documentElement.style.setProperty('--subtitle-lines',String(settings.subtitleLines));for(const [key,id]of Object.entries(settingControls)){if(typeof settings[key]==='boolean')$(id).checked=settings[key];else $(id).value=settings[key];}document.documentElement.dataset.theme=settings.theme;document.documentElement.dataset.accent=settings.accent;document.documentElement.dataset.reduceMotion=String(settings.reduceMotion);document.documentElement.style.setProperty('--ui-font',settings.uiFont+'px');for(const [key,css]of [['subtitleX','--subtitle-x'],['subtitleY','--subtitle-y'],['subtitleWidth','--subtitle-width']])document.documentElement.style.setProperty(css,settings[key]+'%');if(state)pose({zoom:settings.zoom,x:settings.modelX,y:settings.modelY,flip:settings.flip});renderer?.desktop.configure({headpat:settings.headpat,mouseTracking:false,clickThrough:false});lifetime?.refreshSubtitle();extras?.update();refreshPickers();}
+const settingControls={theme:'theme',accent:'accent',uiFont:'ui-font',reduceMotion:'reduce-motion',modelX:'model-x',modelY:'model-y',flip:'model-flip',character:'character',headpat:'headpat',subtitleX:'subtitle-x',subtitleY:'subtitle-y',subtitleWidth:'subtitle-width',voice:'voice',touchVoice:'touch-voice',zoom:'zoom',font:'font',subtitles:'subtitles',subtitleLines:'subtitle-lines',subtitleSeconds:'subtitle-seconds',subtitleTail:'subtitle-tail',agentEnabled:'agent-enabled',awarenessEnabled:'awareness-enabled',windowTextEnabled:'window-text',proactiveEnabled:'proactive-enabled',proactiveVoice:'proactive-voice',awarenessPollSeconds:'poll-seconds',proactiveInterval:'check-seconds',proactiveCooldown:'cooldown-seconds',clickEffect:'click-effect',dragEffect:'drag-effect',startupAnimation:'startup-animation',standbyEnabled:'standby-enabled',standbyMinutes:'standby-minutes',remindersEnabled:'reminders-enabled',visionEnabled:'vision-enabled',visionInterval:'vision-interval'};
+function applySettings(){localStorage.setItem('settings',JSON.stringify(settings));document.documentElement.style.setProperty('--subtitle',settings.font+'px');document.documentElement.style.setProperty('--subtitle-lines',String(settings.subtitleLines));for(const [key,id]of Object.entries(settingControls)){if(typeof settings[key]==='boolean')$(id).checked=settings[key];else $(id).value=settings[key];}document.documentElement.dataset.theme=settings.theme;document.documentElement.dataset.accent=settings.accent;document.documentElement.dataset.reduceMotion=String(settings.reduceMotion);document.documentElement.style.setProperty('--ui-font',settings.uiFont+'px');for(const [key,css]of [['subtitleX','--subtitle-x'],['subtitleY','--subtitle-y'],['subtitleWidth','--subtitle-width']])document.documentElement.style.setProperty(css,settings[key]+'%');if(state)pose({zoom:settings.zoom,x:settings.modelX,y:settings.modelY,flip:settings.flip,character:settings.character});renderer?.desktop.configure({headpat:settings.headpat,mouseTracking:false,clickThrough:false});lifetime?.refreshSubtitle();extras?.update();refreshPickers();}
 function syncNativeSettings(){return network('/local/device/settings',{agentEnabled:settings.agentEnabled,awarenessEnabled:settings.awarenessEnabled,windowTextEnabled:settings.windowTextEnabled,visionEnabled:settings.visionEnabled,visionInterval:settings.visionInterval,awarenessPausedUntil:proactive?.pausedUntil||0});}
 function pauseAwareness(){proactive.pause(30);agent.clearMemory();observation=null;syncNativeSettings().catch(e=>status(e.message));}
 function whenVisible(signal){signal.throwIfAborted();if(!backgrounded)return Promise.resolve();return new Promise((resolve,reject)=>{const finish=()=>{signal.removeEventListener('abort',abort);resumeWaiters=resumeWaiters.filter(f=>f!==finish);signal.aborted?reject(new DOMException('已停止','AbortError')):resolve();};const abort=()=>finish();resumeWaiters.push(finish);signal.addEventListener('abort',abort,{once:true});});}
@@ -362,7 +373,7 @@ function installControls(){
 
   $('composer').onsubmit=send;
   $('message').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}};
-  $('chat-open').onclick=()=>showComposer(true);$('composer-close').onclick=()=>showComposer(false);
+  $('chat-open').onclick=()=>showComposer(true);$('composer-close').onclick=()=>{voice?.cancelDictation?.();showComposer(false);};
   $('settings-open').onclick=$('overlay-menu').onclick=()=>{command('focus',{value:true});$('settings').showModal();};
   $('settings-close').onclick=()=>{$('settings').close();command('focus',{value:false});};
   $('overlay-start').onclick=()=>command('overlay');$('return-app').onclick=()=>command('open');
@@ -376,7 +387,7 @@ function installControls(){
   $('api-form').onsubmit=event=>{event.preventDefault();saveApi();};$('api-clear').onclick=()=>saveApi(true);$('api-test').onclick=testApi;
   $('api-models-load').onclick=()=>loadModels('/local-api/models',{url:$('api-url').value,key:$('api-key').value,statusId:'api-status',listId:'api-models',selectId:'api-model-select',inputId:'api-model',label:'文本通道'});
   $('api-channel').onchange=switchApiChannel;
-  $('pet').onclick=()=>renderer.action('pat');$('stop').onclick=()=>{sendEpoch++;halt();busy=false;$('send').disabled=false;};$('reconnect').onclick=connect;
+  $('pet').onclick=()=>renderer.action('pat');$('stop').onclick=cancelTurn;$('reconnect').onclick=connect;
   $('history-open').onclick=()=>{$('settings').close();$('history').showModal();};$('history-close').onclick=()=>{$('history').close();command('focus',{value:false});};
   $('history-clear').onclick=()=>{halt();conversation.clear();$('chat-log').replaceChildren();};
   for(const id of Object.values(settingControls))$(id).onchange=configure;
@@ -384,7 +395,7 @@ function installControls(){
   document.documentElement.style.setProperty('--subtitle',settings.font+'px');
   $('feedback').onsubmit=async event=>{
     event.preventDefault();const button=event.submitter;button.disabled=true;
-    try{feedbackId??=crypto.randomUUID();const result=await network('/api/feedback',{requestId:feedbackId,category:$('feedback-category').value,title:$('feedback-title').value.trim(),content:$('feedback-content').value.trim(),appVersion:'android-0.3.9'});$('feedback-status').textContent='反馈已收到 · '+result.id;$('feedback').reset();feedbackId=null;}
+    try{feedbackId??=crypto.randomUUID();const result=await network('/api/feedback',{requestId:feedbackId,category:$('feedback-category').value,title:$('feedback-title').value.trim(),content:$('feedback-content').value.trim(),appVersion:'android-0.4.6'});$('feedback-status').textContent='反馈已收到 · '+result.id;$('feedback').reset();feedbackId=null;}
     catch(error){$('feedback-status').textContent=error.message;}finally{button.disabled=false;}
   };
 }
@@ -420,13 +431,13 @@ function touchControls(){
     gesture=null;if(pointers.size===0)pinch=null;
   };canvas.onpointerup=end;canvas.onpointercancel=end;
 }
-window.mobileMode=value=>{isOverlay=value;document.body.classList.toggle('overlay',value);$('overlay-start').hidden=value;$('return-app').hidden=!value;$('overlay-menu').hidden=!value;$('overlay-settings').hidden=!value;$('geometry-settings').hidden=!value;showComposer(false);};
+window.mobileMode=value=>{isOverlay=value;document.body.classList.toggle('overlay',value);$('overlay-start').hidden=value;$('return-app').hidden=!value;$('overlay-menu').hidden=!value;$('overlay-settings').hidden=!value;$('geometry-settings').hidden=!value;if(!voice?.listening)showComposer(false);};
 window.mobileGeometry=(width,height,x,y)=>{for(const [id,value]of Object.entries({'window-width':width,'window-height':height,'window-x':x,'window-y':y}))$(id).value=Math.round(value);};
 window.mobileWindow=(locked,pass)=>{$('locked').checked=locked;$('pass').textContent=pass?'点击穿透中':'开启点击穿透';};
 window.mobileBack=()=>{const open=document.querySelector('dialog[open]');if(open){open.close();command('focus',{value:false});}else if(!$('composer').hidden)showComposer(false);else command('background');};
 window.mobileShortcut=name=>extras?.shortcut(name);
-window.mobileBackground=()=>{recovery?.reset();backgrounded=true;proactive?.touch();agent?.clearMemory();observation=null;player.pause();audio?.context?.suspend();if(renderer)renderer.state=null;};
-window.mobilePause=()=>{diagnostic('app_pause');paused=true;backgrounded=true;proactive?.touch();agent?.clearMemory();observation=null;sendFailed=true;sendEpoch++;busy=false;activeProactive=false;$('send').disabled=false;halt();if(audio?.context)audio.context.suspend();if(renderer){renderer.state=null;renderer.desktop.pet('end',0);}for(const [id,settle]of pending){native?.cancel(id);settle(null,new DOMException('已暂停','AbortError'));}for(const finish of [...resumeWaiters])finish();};
+window.mobileBackground=()=>{voice?.suspend?.();recovery?.reset();backgrounded=true;proactive?.touch();agent?.clearMemory();observation=null;player.pause();audio?.context?.suspend();if(renderer)renderer.state=null;};
+window.mobilePause=()=>{voice?.suspend?.();diagnostic('app_pause');paused=true;backgrounded=true;proactive?.touch();agent?.clearMemory();observation=null;sendFailed=true;sendEpoch++;busy=false;activeProactive=false;$('send').disabled=false;halt();if(audio?.context)audio.context.suspend();if(renderer){renderer.state=null;renderer.desktop.pet('end',0);}for(const [id,settle]of pending){native?.cancel(id);settle(null,new DOMException('已暂停','AbortError'));}for(const finish of [...resumeWaiters])finish();};
 window.mobileResume=()=>{diagnostic('app_resume');paused=false;backgrounded=false;proactive?.touch();audio?.context?.resume().catch(()=>{});for(const finish of [...resumeWaiters])finish();if(renderer&&state)renderer.state=state;if(conversation&&!connected&&!pending.size)connect();};
 async function boot(){
   extras=createExtras({getSettings:()=>settings,patch:value=>{settings=normalizeSettings({...settings,...value});applySettings();},onChat:()=>showComposer(true)});
@@ -438,7 +449,7 @@ async function boot(){
   const watchdog=setInterval(()=>{if(bootFinished)return;let extra='';try{const info=native?.diag?.();if(info)extra=' · 待回'+info.waiting+' 主线程'+info.mainAgeMs+'ms 已回'+info.results;}catch{}const text='仍在启动：'+bootStage+' '+Math.round((performance.now()-bootStart)/1000)+'s'+extra;if(!$('startup').hidden)$('startup-text').textContent=text;else $('loading').textContent=text;},1500);
   try{
     bootStage='读取界面目录';catalog=await fetch('/catalog.json').then(r=>r.json());
-    state={character:'plana',revision:0,expression:'00',mouthMode:'auto',mouth:0,closedMouth:'Mouth_01',openMouth:'Mouth_04',gazeX:0,gazeY:0,zoom:settings.zoom,x:settings.modelX,y:settings.modelY,subtitle:'',emotion:'neutral',intensity:.3,halo:'auto',headTilt:0,bodyLean:0,haloLift:0,haloRotation:0,blush:-1,sweat:-1,tears:-1,flip:settings.flip};
+    state={character:settings.character,revision:0,expression:'00',mouthMode:'auto',mouth:0,closedMouth:'Mouth_01',openMouth:'Mouth_04',gazeX:0,gazeY:0,zoom:settings.zoom,x:settings.modelX,y:settings.modelY,subtitle:'',emotion:'neutral',intensity:.3,halo:'auto',headTilt:0,bodyLean:0,haloLift:0,haloRotation:0,blush:-1,sweat:-1,tears:-1,flip:settings.flip};
     bootStage='创建角色渲染器';renderer=new PresenterRenderer($('canvas'),message=>{$('loading').textContent=message;});renderer.desktop.configure({headpat:true,mouseTracking:false,clickThrough:false});
     lifetime=new ReplyLifetime({readState:()=>state,pose:async value=>pose(value),timing:()=>({silentMaxMs:settings.subtitleSeconds*1000,audioTailMs:settings.subtitleTail*1000}),onError:e=>status(e.message)});
     const mouth=new SpeechMouth();audio=new AudioDriver({mouth:(amount,features)=>{if(state&&!paused)pose(mouth.sample(state,amount,features,performance.now()));},meter:()=>{},status:()=>{}});
@@ -456,7 +467,7 @@ async function boot(){
     agent=createMobileAgent({network,chat:channel,settings:()=>settings,observationAllowed,confirm:async()=>true});
     reminders=createReminders({getSettings:()=>settings,deliver:deliverReminder,notify:row=>command('notify',{title:'普拉娜提醒',text:row.title}),onChange:renderReminders});
     proactive=globalThis.PlanaInitiative.createProactiveController({settings:()=>settings,observation:()=>observation,history:()=>conversation.histories.plana,now:()=>Date.now(),
-      blocked:()=>paused||backgrounded?'应用已暂停':!isOverlay?'开启悬浮角色后可主动陪伴':!connected?'等待云端连接':!native?.accessibility?.()?'请先开启系统辅助功能':busy||!player.paused||!$('composer').hidden||document.querySelector('dialog[open]')?'正在聊天或设置中':'',
+      blocked:()=>paused||backgrounded?'应用已暂停':!isOverlay?'开启悬浮角色后可主动陪伴':!connected?'等待云端连接':!native?.accessibility?.()?'请先开启系统辅助功能':busy||!player.paused||!$('composer').hidden||voice?.active||document.querySelector('dialog[open]')?'正在聊天或设置中':'',
       generate:(body,signal,options)=>agent.chat({...body,...(conversation.engagements.plana?{engagement:conversation.engagements.plana}:{})},signal,options),
       deliver:async answer=>{
         if(busy||paused||backgrounded||!$('composer').hidden||document.querySelector('dialog[open]'))return false;
@@ -465,7 +476,8 @@ async function boot(){
         return true;
       },onError:()=>diagnostic('proactive_failed',{errorType:'RequestError'})});
     document.addEventListener('pointerdown',()=>{proactive.touch();extras?.touch();},{passive:true});$('message').addEventListener('input',()=>{proactive.touch();extras?.touch();});
-    bootStage='渲染角色与控制';$('bubble').hidden=false;renderer.update(state,catalog);installControls();installExtraControls();enhanceSelects();touchControls();applySettings();setInterval(refreshPickers,400);
+    voice=createVoice({$,native,status,player,getSettings:()=>settings,sendText,cancelTurn,showComposer,diagnostic});
+    bootStage='渲染角色与控制';$('bubble').hidden=false;renderer.update(state,catalog);installControls();voice.install();installExtraControls();enhanceSelects();touchControls();applySettings();setInterval(refreshPickers,400);
     bootStage='同步原生设置';await withTimeout(syncNativeSettings(),8000,'原生设置同步').catch(error=>{diagnostic('boot_step_failed',{stage:'settings',errorType:error.name||'Error'});status(error.message);});
     bootStage='读取接口设置';try{renderApi(await withTimeout(network('/local-api/settings'),8000,'读取接口设置'));}catch(error){diagnostic('boot_step_failed',{stage:'api',errorType:error.name||'Error'});status(error.message);}
     bootStage='读取视觉与语音设置';try{renderVision(await withTimeout(network('/local-api/vision'),8000,'读取视觉设置'));renderSpeech(await withTimeout(network('/local-api/speech'),8000,'读取语音设置'));}catch(error){status(error.message);}

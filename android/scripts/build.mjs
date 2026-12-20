@@ -12,14 +12,16 @@ const run=(name,args,cwd=work)=>execFileSync(name,args,{cwd,stdio:'inherit',wind
 const generated=path.join(work,'generated'),classes=path.join(work,'classes'),dex=path.join(work,'dex');for(const dir of [generated,classes,dex])fs.mkdirSync(dir,{recursive:true});
 const unsigned=path.join(work,'unsigned.apk');
 const manifest=path.join(work,'AndroidManifest.xml');fs.writeFileSync(manifest,fs.readFileSync(path.join(android,'app/src/main/AndroidManifest.xml'),'utf8').replace('<manifest ', '<manifest package="cc.plana.alive" '));
-run(path.join(tools,'aapt.exe'),['package','-f','-M',manifest,'-S',path.join(android,'app/src/main/res'),'-A',path.join(android,'app/src/main/assets'),'-I',jar,'-F',unsigned,'-J',generated,'--min-sdk-version','26','--target-sdk-version','35','--version-code','20','--version-name','0.4.5','--custom-package','cc.plana.alive']);
+run(path.join(tools,'aapt.exe'),['package','-f','-M',manifest,'-S',path.join(android,'app/src/main/res'),'-A',path.join(android,'app/src/main/assets'),'-I',jar,'-F',unsigned,'-J',generated,'--min-sdk-version','26','--target-sdk-version','35','--version-code','21','--version-name','0.4.6','--custom-package','cc.plana.alive']);
 const files=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(path.join(dir,e.name)):e.name.endsWith('.java')?[path.join(dir,e.name)]:[]);
-run('javac',['-encoding','UTF-8','--release','8','-classpath',jar,'-d',classes,...files(path.join(android,'app/src/main/java')),...files(generated)]);
+// Vosk on-device speech recognition plus the JNA runtime it binds through.
+const libs=path.join(android,'libs'),libJars=['vosk-classes.jar','jna-classes.jar'].map(name=>path.join(libs,name)).filter(name=>fs.existsSync(name));
+run('javac',['-encoding','UTF-8','--release','8','-classpath',[jar,...libJars].join(';'),'-d',classes,...files(path.join(android,'app/src/main/java')),...files(generated)]);
 run('jar',['--create','--file',path.join(work,'classes.jar'),'-C',classes,'.']);
-run('java',['-cp',path.join(tools,'lib/d8.jar'),'com.android.tools.r8.D8','--lib',jar,'--min-api','26','--output',dex,path.join(work,'classes.jar')]);
+run('java',['-cp',path.join(tools,'lib/d8.jar'),'com.android.tools.r8.D8','--lib',jar,...libJars.flatMap(name=>['--lib',name]),'--min-api','26','--output',dex,path.join(work,'classes.jar'),...libJars]);
 run(path.join(tools,'aapt.exe'),['add',unsigned,'classes.dex'],dex);
-// Native speech engine (Rust/ONNX Runtime) and the shared C++ runtime it links to.
-const nativeDir=process.env.PLANA_NATIVE_DIR||path.join(android,'native/arm64-v8a'),nativeLibs=['libc++_shared.so','libonnxruntime.so','libplana_speech_jni.so'];
+// Native speech engine (Rust/ONNX Runtime), Vosk recognition and the shared C++ runtime they link to.
+const nativeDir=process.env.PLANA_NATIVE_DIR||path.join(android,'native/arm64-v8a'),nativeLibs=['libc++_shared.so','libonnxruntime.so','libplana_speech_jni.so','libvosk.so','libjnidispatch.so'];
 if(nativeLibs.every(name=>fs.existsSync(path.join(nativeDir,name)))){
     const abi=path.join(work,'lib/arm64-v8a');fs.mkdirSync(abi,{recursive:true});
     for(const name of nativeLibs)fs.copyFileSync(path.join(nativeDir,name),path.join(abi,name));
@@ -32,7 +34,7 @@ if(!fs.existsSync(keyfile)){
     if(!fs.existsSync(passwordFile))fs.writeFileSync(passwordFile,crypto.randomBytes(24).toString('base64'),{mode:0o600});
     run('keytool',['-genkeypair','-keystore',keyfile,'-storepass:file',passwordFile,'-keypass:file',passwordFile,'-storetype','PKCS12','-alias','plana','-keyalg','RSA','-keysize','3072','-validity','10000','-dname','CN=PLANA ALIVE Android']);
 }
-const output=path.join(release,'PlanaAlive-Android-0.4.5.apk');
+const output=path.join(release,'PlanaAlive-Android-0.4.6.apk');
 run('java',['-jar',path.join(tools,'lib/apksigner.jar'),'sign','--ks',keyfile,'--ks-pass','file:'+passwordFile,'--out',output,aligned]);
 run('java',['-jar',path.join(tools,'lib/apksigner.jar'),'verify','--verbose',output]);
 console.log(output);console.log('SHA256 '+crypto.createHash('sha256').update(fs.readFileSync(output)).digest('hex'));
