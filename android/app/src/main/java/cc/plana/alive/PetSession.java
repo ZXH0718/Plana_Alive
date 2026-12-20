@@ -25,7 +25,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 final class PetSession {
-    static final String HOME="https://appassets.androidplatform.net/index.html",CLOUD="http://8.156.38.132",VERSION="0.4.4";
+    static final String HOME="https://appassets.androidplatform.net/index.html",CLOUD="http://8.156.38.132",VERSION="0.4.5";
     private static PetSession instance;
     final Context context;final WebView web;final SharedPreferences prefs;
     final ClientLog log;
@@ -214,6 +214,8 @@ final class PetSession {
         @JavascriptInterface public String logs(){return PetSession.this.log.snapshot();}
         @JavascriptInterface public String info(){return "{\"version\":\""+VERSION+"\",\"platform\":\"android\"}";}
         @JavascriptInterface public String diag(){try{return new JSONObject().put("waiting",waiting.size()).put("lastRoute",lastRoute).put("results",results).put("mainAgeMs",android.os.SystemClock.elapsedRealtime()-mainTickAt).put("loaded",loaded).put("pause",pauseRequested).put("overlay",overlay).toString();}catch(Exception e){return "{}";}}
+        @JavascriptInterface public String speechProgress(){return LocalSpeech.progress().toString();}
+        @JavascriptInterface public void speechWarm(){LocalSpeech.warm();}
         @JavascriptInterface public String observation(){try{return AwarenessService.instance==null?"null":String.valueOf(AwarenessService.instance.snapshot(false));}catch(Exception e){return "null";}}
         @JavascriptInterface public boolean accessibility(){return AwarenessService.instance!=null;}
         @JavascriptInterface public void cancel(String id){if(waiting.contains(id))cancelled.add(id);HttpURLConnection c=connections.remove(id);if(c!=null)c.disconnect();Socket socket=webSockets.remove(id);if(socket!=null)try{socket.close();}catch(Exception ignored){}main.post(()->{android.app.AlertDialog dialog=toolDialogs.remove(id);if(dialog!=null){dialog.dismiss();finishLocal(id,null,"已停止");}});}

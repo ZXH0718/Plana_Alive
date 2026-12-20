@@ -31,7 +31,8 @@ final class LocalSpeech {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static Context app;
     private static boolean loadAttempted, libraryReady, warming;
-    private static long model;
+    private static volatile long model, copied, total;
+    private static volatile String state = "idle", message = "";
 
     private LocalSpeech() {}
 
@@ -56,6 +57,41 @@ final class LocalSpeech {
         } catch (IOException error) {
             return false;
         }
+    }
+
+    /** Progress of the first-time bundle copy / model load for the UI. */
+    static JSONObject progress() {
+        JSONObject value = new JSONObject();
+        try {
+            long bytes = copied, all = total;
+            int percent = all > 0 ? (int) Math.max(0, Math.min(100, bytes * 100 / all)) : -1;
+            value.put("state", state).put("copied", bytes).put("total", all).put("percent", percent).put("message", message).put("ready", model != 0);
+        } catch (Exception ignored) {
+        }
+        return value;
+    }
+
+    private static void setState(String next, String text) {
+        state = next;
+        message = text == null ? "" : text;
+    }
+
+    /** Uncompressed size of the bundled speech assets, read from the APK index (no asset reads). */
+    private static long bundleTotal() {
+        long sum = 0;
+        java.util.zip.ZipFile zip = null;
+        try {
+            zip = new java.util.zip.ZipFile(new File(app.getApplicationInfo().sourceDir));
+            java.util.Enumeration<? extends java.util.zip.ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                java.util.zip.ZipEntry entry = entries.nextElement();
+                if (!entry.isDirectory() && entry.getName().startsWith("assets/speech/") && entry.getSize() > 0) sum += entry.getSize();
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (zip != null) try { zip.close(); } catch (Throwable ignored) {}
+        }
+        return sum;
     }
 
     /** Starts copying/loading the bundle on a background thread; safe to call repeatedly. */
@@ -99,21 +135,22 @@ final class LocalSpeech {
 
     private static long ensureModelLocked() throws IOException {
         if (model != 0) return model;
-        if (!libraryReady) {
-            if (loadAttempted) throw new IOException("本地语音引擎不可用");
-            loadAttempted = true;
-            try {
-                System.loadLibrary("c++_shared");
-                System.loadLibrary("onnxruntime");
-                System.loadLibrary("plana_speech_jni");
-                libraryReady = true;
-            } catch (Throwable error) {
-                Log.w(TAG, "local speech native libraries unavailable", error);
-                throw new IOException("本地语音引擎不可用：" + message(error));
-            }
-        }
-        File dir = ensureBundleLocked();
         try {
+            if (!libraryReady) {
+                if (loadAttempted) throw new IOException("本地语音引擎不可用");
+                loadAttempted = true;
+                try {
+                    System.loadLibrary("c++_shared");
+                    System.loadLibrary("onnxruntime");
+                    System.loadLibrary("plana_speech_jni");
+                    libraryReady = true;
+                } catch (Throwable error) {
+                    Log.w(TAG, "local speech native libraries unavailable", error);
+                    throw new IOException("本地语音引擎不可用：" + message(error));
+                }
+            }
+            File dir = ensureBundleLocked();
+            setState("loading", "正在加载本机语音模型（首次需要一些时间）…");
             long handle = initModel(
                     new File(dir, "g2pW.onnx").getPath(),
                     new File(dir, "g2p_en").getPath(),
@@ -137,11 +174,15 @@ final class LocalSpeech {
                 throw new IOException("本地语音参考音频处理失败");
             }
             model = handle;
+            setState("ready", "本机离线语音已就绪");
             return model;
         } catch (IOException error) {
+            setState("error", error.getMessage());
             throw error;
         } catch (Throwable error) {
-            throw new IOException("本地语音模型加载失败：" + message(error));
+            IOException wrapped = new IOException("本地语音模型加载失败：" + message(error));
+            setState("error", wrapped.getMessage());
+            throw wrapped;
         }
     }
 
@@ -151,6 +192,9 @@ final class LocalSpeech {
         if (BUNDLE_VERSION.equals(readText(new File(dir, "bundle.version")))) return dir;
         File base = app.getFilesDir();
         if (base.getUsableSpace() < REQUIRED_SPACE) throw new IOException("存储空间不足：本机语音需要约 1.7GB 可用空间");
+        copied = 0;
+        total = bundleTotal();
+        setState("copying", "正在复制本机语音模型（首次约 1.5GB）…");
         delete(dir);
         try {
             copyAssets(app.getAssets(), "speech", dir);
@@ -184,7 +228,7 @@ final class LocalSpeech {
             int count;
             FileOutputStream stream = new FileOutputStream(out);
             try {
-                while ((count = in.read(buffer)) > 0) stream.write(buffer, 0, count);
+                while ((count = in.read(buffer)) > 0) { stream.write(buffer, 0, count); copied += count; }
             } finally {
                 stream.close();
             }

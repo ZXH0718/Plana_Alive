@@ -1,10 +1,10 @@
 # PLANA ALIVE Android
 
-安卓测试版 0.4.4，支持 Android 8.0 及以上（本机离线语音仅 arm64-v8a）。使用 Java 原生容器和系统 WebView，复用 PC 端角色渲染、表情、口型及分句对话逻辑。请保持系统 WebView 更新。
+安卓测试版 0.4.5，支持 Android 8.0 及以上（本机离线语音仅 arm64-v8a）。使用 Java 原生容器和系统 WebView，复用角色渲染、表情、口型及分句对话逻辑。请保持系统 WebView 更新。
 
 ## 使用
 
-安装 `release/PlanaAlive-Android-0.4.4.apk`。首次安装时需允许安装此来源的应用。
+安装 `release/PlanaAlive-Android-0.4.5.apk`。首次安装时需允许安装此来源的应用。
 
 - 在应用中点击「聊聊」输入；发送后收起输入框，逐句显示气泡并播放语音。
 - 点击角色身体播放原声，触摸头部互动，双指缩放角色。
@@ -18,6 +18,11 @@
 角色模型与原声随 APK 打包，可离线互动；聊天、语音合成和反馈需要网络及可用云端服务。客户端不含预置聊天 API 密钥；用户自己的 Key 只经 Android Keystore AES-GCM 加密保存在应用私有偏好中，不回填页面、不上传云端、不进入日志。内置云端地址见 `PetSession.java`，HTTP 明文仅对该云端主机及本机回环服务开放；自定义远程 API 要求 HTTPS。
 
 支持签名公告展示；0.2.2 起可检查签名发布清单并下载安装 Android APK 更新（需在系统中允许安装未知应用）。PC 的 EXE 更新不会在 Android 上执行。
+
+## 0.4.5 首次模型加载提示与进度条
+
+- 首次使用「本机离线语音」（或模型版本更新后）时，屏幕底部显示提示与进度条：复制语音模型（约 1.5GB）时显示百分比，加载模型时显示等待提示；「设置 → 语音」通道卡片同步显示当前进度。
+- 语音合成时若模型尚未加载完成，会先显示加载提示并等待就绪后再合成；失败时在语音设置卡片中显示具体原因。
 
 ## 0.4.4 启动健壮性
 
@@ -68,7 +73,7 @@
 
 ## 构建
 
-需要 Node.js、JDK 17 或更新版本、Android SDK Platform 35 和 Build Tools 35.0.0。先准备项目已有角色资源和 `desktop/ui/voices/` 原声音频，再执行：
+需要 Node.js、JDK 17 或更新版本、Android SDK Platform 35 和 Build Tools 35.0.0。角色资源、原声音频、共享前端模块、提示词与更新公钥已随仓库放在 `android/source/`，`prepare.mjs` 会在构建前自动组装，直接执行：
 
 ```powershell
 $env:ANDROID_HOME = 'C:\Android\Sdk'
@@ -93,13 +98,11 @@ node android/scripts/test-native.mjs
 
 已验证 Java 编译、APK v2/v3 签名，共享协议/自定义通道/读取证据的自动化测试，以及隐藏桌面渲染环境中的角色画面、分句音频、字幕、取消回复、失败保留输入、反馈和两次未回应自动安静的完整界面流程。此检查使用模拟原生桥接，不能替代真机测试。悬浮权限、辅助功能、Android Keystore、系统键盘、前台服务及设备音频仍需在真实 Android 手机上验证；未启动模拟器。
 
-开发用界面检查（需先安装桌面端 Electron 依赖）：
+开发用界面与协议检查（无需 Electron）：
 
 ```powershell
 node android/scripts/prepare.mjs
 node --test android/test/client.test.mjs
-# 清除 ELECTRON_RUN_AS_NODE 后，用 desktop/node_modules/electron/dist/electron.exe 运行：
-# android/scripts/smoke.cjs
 ```
 
-角色模型、原始语音和第三方 Spine 运行库遵循各自权利和许可，不随源码仓库提交。生成的 assets、SDK、APK、密钥和密码均不得提交。
+角色模型、原始语音和第三方 Spine 运行库遵循各自权利和许可，见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。生成的 assets、SDK、APK、密钥和密码均不得提交。

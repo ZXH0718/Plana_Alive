@@ -39,6 +39,43 @@ function network(route,body,signal){
 }
 window.nativeResult=(id,value,error)=>pending.get(id)?.(value,error?Object.assign(Error(typeof error==='string'?error:error.message),{code:error.code}):null);
 const withTimeout=(promise,ms,label)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(label+'超时（'+Math.round(ms/1000)+'秒）')),ms);promise.then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});});
+function speechLoadInfo(){try{return JSON.parse(native?.speechProgress?.()||'null');}catch{return null;}}
+function speechLoadText(info){
+  if(!info)return '';
+  const percent=typeof info.percent==='number'&&info.percent>=0?' · '+info.percent+'%':'';
+  if(info.state==='copying')return '首次使用本机离线语音：正在复制语音模型（约 1.5GB）'+percent;
+  if(info.state==='loading')return '正在加载本机语音模型（首次需要一些时间）…';
+  return info.message||'';
+}
+function showSpeechLoad(info){
+  const box=$('speech-progress'),bar=$('speech-progress-bar'),text=$('speech-progress-text');if(!box)return;
+  const active=info&&(info.state==='copying'||info.state==='loading');box.hidden=!active;if(!active)return;
+  text.textContent=speechLoadText(info);
+  if(typeof info.percent==='number'&&info.percent>=0)bar.value=info.percent;else bar.removeAttribute('value');
+}
+let speechLoadState='';
+function pollSpeechLoad(){
+  const info=speechLoadInfo();if(!info)return null;
+  showSpeechLoad(info);
+  if(speechConfig.channel==='local'){
+    if(info.state==='copying'||info.state==='loading')$('speech-status').textContent=speechLoadText(info);
+    else if(info.state!==speechLoadState){
+      if(info.state==='ready')$('speech-status').textContent='本机离线语音已就绪';
+      else if(info.state==='error'&&info.message)$('speech-status').textContent=info.message;
+    }
+  }
+  speechLoadState=info.state;return info;
+}
+async function waitLocalSpeech(signal){
+  for(;;){
+    signal?.throwIfAborted();
+    const info=pollSpeechLoad();if(!info)return;
+    if(info.state==='ready')return;
+    if(info.state==='error')throw Error(info.message||'本机语音模型加载失败');
+    if(info.state==='idle')native?.speechWarm?.();
+    await new Promise(resolve=>setTimeout(resolve,400));
+  }
+}
 function pose(value){
   const previous=state;
   const emotion=value.emotion&&value.emotion!=='custom'?emotionPatch('plana',value.emotion,value.intensity??state.intensity):{};
@@ -55,7 +92,7 @@ async function request(route,body,signal){
     await whenVisible(signal);return answer;
   }
   if(route==='/api/tts'){
-    if(speechConfig.channel==='local')return network('/local/device/speech',{text:body.text},signal);
+    if(speechConfig.channel==='local'){await waitLocalSpeech(signal);return network('/local/device/speech',{text:body.text},signal);}
     if(speechConfig.channel==='custom'){
       if(!speechConfig.ready)throw Error('语音通道尚未配置完成');
       return network('/local/device/speech',{text:body.text},signal);
@@ -443,4 +480,5 @@ async function boot(){
     diagnostic('web_ready');
   }catch(error){diagnostic('boot_failed',{errorType:error.name||'Error'});bootFinished=true;clearInterval(watchdog);$('startup').hidden=false;$('startup-text').textContent='启动失败：'+error.message;$('loading').textContent='启动失败：'+error.message;}
 }
+if(native)setInterval(pollSpeechLoad,500);
 installLogControls();boot();

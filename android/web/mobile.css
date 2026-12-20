@@ -61,3 +61,11 @@ select.pick-native{display:none}
 .picker-list{display:flex;flex-direction:column;gap:6px;overflow:auto;max-height:56vh;padding:2px}
 .picker-list button{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:.95rem;text-align:left}
 .picker-list button[aria-selected="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
+/* First-time local speech bundle copy / model load progress. */
+#speech-progress{position:absolute;left:8%;right:8%;bottom:22px;z-index:3;padding:10px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 5px 22px #42587712;text-align:center;pointer-events:none;backdrop-filter:blur(6px)}
+#speech-progress-text{margin:0;font-size:12px;color:var(--ink);line-height:1.5}
+#speech-progress-bar{display:block;width:100%;height:8px;margin:7px 0 0;border:0;border-radius:99px;overflow:hidden;accent-color:var(--accent);-webkit-appearance:none;appearance:none}
+#speech-progress-bar::-webkit-progress-bar{background:var(--accent-soft);border-radius:99px}
+#speech-progress-bar::-webkit-progress-value{background:var(--accent);border-radius:99px}
+.overlay #speech-progress{left:4%;right:4%;bottom:26px;padding:6px 9px}
+.overlay #speech-progress-text{font-size:10px}

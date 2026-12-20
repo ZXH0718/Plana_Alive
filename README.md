@@ -1,147 +1,64 @@
-<div align="center">
+# PLANA ALIVE Android
 
-<img src="docs/images/readme-banner.svg" alt="PLANA ALIVE — 让陪伴，留在日常里" width="100%" />
+普拉娜陪伴应用的 Android 客户端（本仓库为 [cm-ysqf/Plana_Alive](https://github.com/cm-ysqf/Plana_Alive) 的 Android 修改版 fork，由 ZXH0718 维护，**仅包含 Android 客户端源码**，原 Windows/桌面端源码不在本仓库中）。
 
-**桌面陪伴 · 语音对话 · 情绪表达 · 直播互动**
+安卓测试版 0.4.5，支持 Android 8.0 及以上（本机离线语音仅 arm64-v8a）。使用 Java 原生容器和系统 WebView，复用角色渲染、表情、口型及分句对话逻辑。角色模型与原声随 APK 打包，可离线互动；聊天、语音合成和反馈需要网络及可用云端服务。
 
-[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-9674D8?style=flat-square)](https://github.com/cm-ysqf/Plana_Alive/releases)
-[![Preview](https://img.shields.io/badge/Preview-0.4.0--alpha.48-E799C1?style=flat-square)](https://github.com/cm-ysqf/Plana_Alive/releases/tag/v0.4.0-alpha.48)
-[![Tauri](https://img.shields.io/badge/Tauri-2-24C8D8?style=flat-square)](desktop-next)
-[![Rust + React](https://img.shields.io/badge/Rust%20%2B%20React-TypeScript-697BC7?style=flat-square)](desktop-next/src)
-
-[下载客户端](https://github.com/cm-ysqf/Plana_Alive/releases/tag/v0.4.0-alpha.48) · [观看演示](https://www.bilibili.com/video/BV1BPCiztEf4/) · [功能介绍](#她能做什么) · [开发指南](#从源码开始) · [反馈问题](https://github.com/cm-ysqf/Plana_Alive/issues)
-
-</div>
-
-> **Android 修改版说明（本 fork）**
->
-> 本仓库是 [cm-ysqf/Plana_Alive](https://github.com/cm-ysqf/Plana_Alive) 的 Android 修改版（fork），由 ZXH0718 维护，**仅用于非商业用途**。原创代码仍按 [PolyForm Noncommercial License 1.0.0](LICENSE) 授权，[NOTICE](NOTICE) 中的 `Required Notice:` 声明原样保留；第三方内容说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
->
-> 本 fork 在 Android 客户端上补充了：独立视觉通道（辅助功能截图 + 视觉模型识别）、自定义语音通道（OpenAI Audio Speech / GPT-SoVITS / 兼容接口）、提醒、窗边小憩、启动画面、主题与点击/拖拽特效、自动更新、开机自启、诊断日志导出、桌面快捷方式与长按快捷菜单，以及 API 中转站兼容（HTTP、/v1 与完整路径、重定向、错误提示）、通道切换与模型列表获取、本机离线语音（GPT-SoVITS ONNX，arm64，无需联网）。Android 客户端源码位于 [`android/`](android)，构建产物随本仓库的 Release 发布。
-
-## 老师，我在这里。
-
-**PLANA ALIVE** 将普拉娜带到你的桌面。她可以与你聊天、逐句说话，通过表情、嘴型与光环表达情绪；也可以在你忙碌时安静陪伴，进入 Q 版小憩，再带着光辉回到日常。
-
-Windows 新版使用 **Rust + Tauri 2 + React + TypeScript**。独立角色窗口与控制面板各司其职：收起面板，陪伴仍在。
-
-## 看看她的日常
-
-<div align="center">
-
-[![点击观看 PLANA ALIVE B 站演示](docs/images/video-cover.svg)](https://www.bilibili.com/video/BV1BPCiztEf4/)
-
-**点击封面，在哔哩哔哩观看演示** · `BV1BPCiztEf4`
-
-</div>
-
-GitHub README 不支持内嵌 iframe 播放。上方封面可直接打开视频；另提供带播放器的 [独立演示页](docs/demo.html)，通过本地 HTTP 服务或支持 HTML 的网站打开即可播放。
-
-<details>
-<summary>展开查看软件界面</summary>
-
-![PLANA ALIVE 深色界面](docs/images/desktop-preview.png)
-
-</details>
+[Android 构建与功能说明](android/README.md) · [最新 Release](https://github.com/ZXH0718/Plana_Alive/releases) · [反馈问题](https://github.com/ZXH0718/Plana_Alive/issues)
 
 ## 她能做什么
 
 | 日常 | 体验 |
 | :--- | :--- |
-| **桌面上的陪伴** | 独立透明角色窗口、悬停输入、置顶与穿透、自定义尺寸和位置；关闭面板后仍可互动。 |
-| **有情绪的回应** | 表情、嘴型、光环随回复联动；字幕随分句语音显示，减少长段等待。 |
-| **安静与唤醒** | Q 版小憩、普通形态切换和光辉过渡；开发者模式可直接预览动画。 |
-| **自己的 AI 通道** | 文本、视觉、语音分别配置 API 地址、模型及 Key；文本校验和角色控制在本机处理。 |
-| **理解当前场景** | 可选窗口文字读取与视觉摘要，把画面解释交给回复模型；本机助手默认关闭。 |
-| **直播中的互动** | Windows 支持哔哩哔哩直播姬弹幕窗口读取，面向弹幕回应，可选画面理解。 |
-| **顺手的界面** | 浅色 / 深色模式、通透侧栏、主题色与缩放；普拉娜点击光环、随鼠标移动的拖痕均可调。 |
-| **持续改进** | 公告、更新检查、下载与升级、反馈入口、诊断导出。 |
+| **手机上的陪伴** | 点击「聊聊」即可对话，回复按句显示字幕并同步语音；角色可缩放、拖动、悬浮显示。 |
+| **有情绪的回应** | 表情、嘴型、光环随回复联动；支持长按快捷菜单、点击与拖动特效、浅色/深色主题。 |
+| **自己的 AI 通道** | 文本、视觉、语音分别配置 API 地址、模型及 Key；支持内置服务器与 Chat Completions 兼容接口。 |
+| **独立视觉通道** | 辅助功能截图交给视觉模型描述画面，再把摘要交给文本模型（可选，关闭时不采集）。 |
+| **自己的语音通道** | 云端内置语音、OpenAI Audio Speech / GPT-SoVITS / 兼容接口，以及**本机离线语音**（GPT-SoVITS ONNX，arm64，无需联网）。 |
+| **安静与唤醒** | Q 版小憩、启动画面、提醒、主动陪伴与敏感资源授权（图片/截图上电视图与文本服务前请求确认）。 |
+| **手机助手** | 按需查询时间、存储等设备信息，公开网页研究（最多 4 轮），需要用户确认的原生操作。 |
+| **持续改进** | 公告、检查更新并安装签名 APK 更新、反馈与诊断日志导出。 |
 
-### 最近的细节更新
+## 从源码构建
 
-- **普拉娜点击特效**：淡紫圆盘、粉白圆环与二次光晕；默认尺寸更小。
-- **鼠标移动拖痕**：无需长按；浅色青蓝、深色淡紫，停止移动后自然消退。
-- **外观 → 鼠标特效**：独立开关、光环大小、拖痕粗细与停留时间，设置自动保存。
-- **全界面覆盖**：面板、弹窗与同源内嵌页面共享特效，保持正常输入和控件操作。
-
-## 开始使用
-
-1. 在 [v0.4.0-alpha.48 Release](https://github.com/cm-ysqf/Plana_Alive/releases/tag/v0.4.0-alpha.48) 下载 `PlanaAlive-0.4.0-alpha.48-Next.exe`。
-2. 在 Windows 上运行程序。需要 **Microsoft Edge WebView2 Runtime**；缺少时请先安装微软官方运行时。
-3. 打开 **连接与服务**，按需配置文本、视觉和语音通道。Key、模型权限与服务可用性由所选服务商决定。
-4. 在 **桌面与角色** 调整位置和大小，在 **外观与感受** 设置主题与鼠标特效。
-
-> 当前是 **预发布版本**。Windows 新架构仍在迭代，建议保留原配置备份。仓库中的 Android 客户端独立维护，此次 Release 仅提供 Windows 程序。
-
-### 数据与权限
-
-本机助手默认关闭。读取窗口、截图和执行本机操作前按功能请求授权；请在分享画面前隐藏敏感内容。选择自定义服务后，请求会发送到你填写的服务地址。Windows 客户端使用系统 DPAPI 保存服务密钥，**不要将 Key 写入仓库或反馈内容**。
-
-聊天自动读取的确认弹窗可选择「不再提醒」，允许本次及以后发送消息时自动读取当前窗口信息，以及已开启的可见文字。结果可能发给配置的文本服务。该授权不覆盖截图、显式工具请求或后台感知。聊天截图上传的弹窗也可单独选择「不再提醒」，允许以后将实际窗口画面上传到当时授权的视觉服务，更换服务地址后需重新授权。两种授权都可在「感知与主动陪伴」的「主动感知」中分别撤销。
-
-## 从源码开始
-
-**准备环境**：Windows 10 / 11、Node.js 22.13+、Rust MSVC 工具链、Visual Studio C++ Build Tools，以及 WebView2 Runtime。
+需要 Node.js 22+、JDK 17 或更新版本、Android SDK Platform 35 和 Build Tools 35.0.0。
 
 ```powershell
-git clone --branch Pre-Release https://github.com/cm-ysqf/Plana_Alive.git
-cd Plana_Alive
-npm ci --prefix desktop-next
-npm run desktop --prefix desktop-next
+$env:ANDROID_HOME = 'C:\Android\Sdk'
+node android/scripts/build.mjs
+node android/scripts/test-native.mjs
 ```
 
-构建 Windows 可执行文件：
+输出在 `android/release/PlanaAlive-Android-<版本>.apk`。首次构建会在 `deploy/private/` 生成本地签名文件，请妥善备份。角色模型、原声和共享前端模块的源文件已随仓库放在 [`android/source/`](android/source)，由 `android/scripts/prepare.mjs` 在构建前组装到 APK 资源目录，无需额外准备。
+
+本机离线语音的模型（约 1.5GB）与原生库不随源码提交：构建前将语音包放到 `android/speech/`（或设 `PLANA_SPEECH_DIR`），将 `libc++_shared.so`、`libonnxruntime.so`、`libplana_speech_jni.so` 放到 `android/native/arm64-v8a/`（或设 `PLANA_NATIVE_DIR`）；缺失时脚本会警告并跳过，构建出的 APK 不含本机离线语音。
+
+检查共享协议与自定义通道（先执行 `node android/scripts/prepare.mjs` 生成资源）：
 
 ```powershell
-npm run package --prefix desktop-next
+node --test android/test/client.test.mjs
 ```
 
-输出：`desktop-next/src-tauri/target/release/plana-alive-next.exe`。
+详细说明见 [android/README.md](android/README.md)。
 
-仓库也提供 [GitHub Actions 自动构建与发布](docs/github-releases.md)：PR 和开发分支生成 Windows 构建产物；主分支推送新版本号后，自动创建版本标签并发布 Release。
-
-检查前端与核心逻辑：
-
-```powershell
-npm run build --prefix desktop-next
-npm test --prefix desktop-next
-```
-
-<details>
-<summary>项目结构</summary>
+## 项目结构
 
 | 目录 | 内容 |
 | :--- | :--- |
-| [`desktop-next/`](desktop-next) | Windows 新版：Rust 原生服务、React 界面和客户端构建脚本 |
-| [`desktop/`](desktop) | 旧版 Electron 客户端与兼容模块 |
-| [`android/`](android) | Android 客户端及开发说明 |
-| [`public/`](public) | 角色渲染、对话协议与共享前端模块 |
-| [`prompts/`](prompts) | 角色提示词 |
-| [`docs/`](docs) | 功能说明与版本记录 |
-
-</details>
-
-## 一起让她更好
-
-欢迎在 [Issues](https://github.com/cm-ysqf/Plana_Alive/issues) 提交建议或问题。反馈时注明**版本、Windows 版本、复现步骤和预期结果**；必要时附上应用内导出的诊断日志，并检查其中没有私人信息。
-
-预发布开发在 `Pre-Release` 分支进行。提交改动前，请运行相关检查，并说明改动对角色交互、语音或窗口行为的影响。
+| [`android/`](android) | Android 客户端：Java 源码、WebView 页面、资源源文件、原生语音引擎与构建脚本 |
+| [`android/app/`](android/app) | 原生 Java 容器（`WebView` 会话、语音/视觉/自定义 API、权限与悬浮窗等） |
+| [`android/web/`](android/web) | 角色界面与移动端逻辑（`mobile.js`、`index.html`、`mobile.css` 等） |
+| [`android/source/`](android/source) | 构建时复用的角色模型、音频、共享前端模块、提示词与更新公钥 |
+| [`android/speech-engine/`](android/speech-engine) | 本机离线语音的 JNI 桥接源码与模型构成说明 |
+| [`android/scripts/`](android/scripts) | `prepare.mjs` 资源准备、`build.mjs` 构建打包及测试脚本 |
 
 ## 许可证与使用范围
 
 本项目权利人有权许可的原创代码采用 **[PolyForm Noncommercial License 1.0.0](LICENSE)**，属于源码可见、非商业使用许可。
 
-- **非商业用途**：可依照许可证使用、研究、修改和分发，无需逐次申请授权。具体允许范围（包括非商业组织用途）以许可原文为准。
+- **非商业用途**：可依照许可证使用、研究、修改和分发，无需逐次申请授权。
 - **保留声明**：分发全部或部分代码、修改版或程序副本时，须提供许可全文或其中指定的许可网址，并保留 [NOTICE](NOTICE) 中所有以 `Required Notice:` 开头的声明。建议随副本附带 `LICENSE` 和 `NOTICE`。
-- **商业用途**：不在此许可的默认授权范围内；需要另行取得相关权利人的明确授权。署名本身不构成商业授权。
+- **商业用途**：不在此许可的默认授权范围内；需要另行取得相关权利人的明确授权。
 - **第三方内容**：角色模型、图片、音频、商标、运行库与软件依赖遵循各自的权利和许可，详见 [第三方内容说明](THIRD_PARTY_NOTICES.md)。
 
-如需咨询商业授权，请通过本仓库的 [Issues](https://github.com/cm-ysqf/Plana_Alive/issues) 联系维护者；发起咨询或未收到回复均不代表已获授权。
-
-以上是便于理解的中文说明，不替代或增加标准许可原文的条款。
-
-<div align="center">
-
-**让陪伴，留在日常里。**
-
-</div>
+本仓库是 Android 修改版 fork，**仅用于非商业用途**。原创代码仍按原许可授权，`NOTICE` 中的 `Required Notice:` 声明原样保留。

@@ -10,15 +10,15 @@
 
 涉及的目录包括但不限于：
 
-- `public/assets/`：角色骨骼、图集、纹理等。
-- `desktop/ui/voices/`：角色音频。
-- `desktop-next/src/assets/` 和 `desktop-next/assets/`：可能含有第三方内容或基于第三方内容制作的背景、角色和动画资源。
+- `android/source/assets/`：角色骨骼、图集、纹理等。
+- `android/source/voices/`：角色音频。
+- `android/source/standby/` 与 `android/source/startup-*.png`：待机与启动画面资源。
 
 同一目录可能同时包含项目原创代码与第三方素材，具体以文件内容、原始来源和相应声明为准。对第三方内容进行裁剪、重绘、合成或其他加工，不意味着本项目能够授予其全部权利。
 
 ## Spine 运行库
 
-`public/vendor/spine-webgl.js` 为第三方 Spine 运行库，不适用本项目的 PolyForm Noncommercial 许可证。使用或分发该运行库时，须核实并遵守所使用版本对应的 Spine Runtimes 许可及相关要求；不能假定本项目的非商业许可同时覆盖该运行库。
+`android/source/vendor/spine-webgl.js` 为第三方 Spine 运行库，不适用本项目的 PolyForm Noncommercial 许可证。使用或分发该运行库时，须核实并遵守所使用版本对应的 Spine Runtimes 许可及相关要求；不能假定本项目的非商业许可同时覆盖该运行库。
 
 官方许可参考：<https://github.com/EsotericSoftware/spine-runtimes/blob/4.2/LICENSE>。此链接供查找上游条款使用，不代表仓库中的运行库已经核对为该版本。
 
@@ -32,8 +32,8 @@ Android 客户端 0.4.0 起的「本机离线语音」使用以下第三方内�
 
 语音模型与原生库不在本仓库中提交，仅随构建产物分发；使用与再分发须遵守各自上游许可及模型说明。
 
-## 软件依赖
+## 软件依赖与构建工具
 
-Electron、Tauri、React、Vite、Lucide 及 Node.js / Rust 生态中的其他直接、间接依赖，分别遵循其上游许可证。具体依赖与版本请查看对应的 `package.json`、`package-lock.json`、`Cargo.toml`、`Cargo.lock` 和已安装依赖内的许可文件。
+Node.js、Rust、JDK 与 Android SDK 构建工具（aapt2、d8、apksigner 等）中的其他直接、间接依赖，分别遵循其上游许可证。具体依赖与版本请查看对应的 `Cargo.toml`、构建脚本与已安装依赖内的许可文件。
 
 分发构建产物时，仍需按各依赖要求保留或附带相关声明。本项目的 `LICENSE` 和 `NOTICE` 不替代这些要求。

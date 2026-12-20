@@ -4,10 +4,7 @@ import fs from 'node:fs';
 import {normalizeSettings} from '../web/settings.js';
 import {createChatChannel} from '../app/src/main/assets/web/chat-channel.js';
 import {createMobileAgent} from '../app/src/main/assets/web/mobile-agent.js';
-import {desktopContext} from '../../public/desktop-agent.js';
-import {createInference} from '../../inference.mjs';
-import os from 'node:os';
-import path from 'node:path';
+import {desktopContext} from '../source/shared/desktop-agent.js';
 
 const signal=()=>new AbortController().signal;
 const body={text:'你好',character:'plana',history:[]};
@@ -19,8 +16,8 @@ test('Android settings migrate existing preferences and bound subtitle, scale an
 });
 test('asset preparation includes render repair and the exact current role prompt',()=>{
   const root=new URL('../app/src/main/assets/web/',import.meta.url);
-  assert.equal(fs.readFileSync(new URL('shared/render-quality.js',root),'utf8'),fs.readFileSync(new URL('../../public/render-quality.js',import.meta.url),'utf8'));
-  assert.equal(JSON.parse(fs.readFileSync(new URL('shared/plana-prompt.json',root))).systemPrompt,fs.readFileSync(new URL('../../prompts/plana.system.md',import.meta.url),'utf8').trim());
+  assert.equal(fs.readFileSync(new URL('shared/render-quality.js',root),'utf8'),fs.readFileSync(new URL('../source/shared/render-quality.js',import.meta.url),'utf8'));
+  assert.equal(JSON.parse(fs.readFileSync(new URL('shared/plana-prompt.json',root))).systemPrompt,fs.readFileSync(new URL('../source/plana.system.md',import.meta.url),'utf8').trim());
 });
 test('custom channel generates the full role protocol locally and validates without the cloud',async()=>{
   const requests=[];
@@ -82,14 +79,4 @@ test('a model failure after a phone operation preserves the completed result',as
   let calls=0;
   const agent=createMobileAgent({settings:()=>({agentEnabled:true}),observationAllowed:()=>false,confirm:async()=>true,network:async()=>({availableBytes:100}),chat:async()=>{if(calls++)throw Error('offline');return {tools:[{name:'disk_space',args:{}}]};}});
   assert.match((await agent.chat(body,signal())).reply,/查询存储已完成/);
-});
-
-test('cloud validates an Android external reply without calling a second model',async()=>{
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'plana-android-protocol-'));
-  try{
-    const service=createInference(root,{fetchImpl:async()=>{throw Error('Must not call cloud text model');}});
-    const externalReply=JSON.stringify({reply:'老师，我在这里。需要时请叫我。',speech:'先生、ここにいます。必要なら呼んでください。',segments:[{reply:'老师，我在这里。',speech:'先生、ここにいます。'},{reply:'需要时请叫我。',speech:'必要なら呼んでください。'}],engagement:{interest:.45,deepDiscussion:false},control:{emotion:'happy',halo:'love',actions:['blink']},tools:[]});
-    const result=await service.chat({...body,desktop:{platform:'android',round:0,budget:4,results:[],capabilities:['time','system_info','current_context']},externalReply},signal());
-    assert.equal(result.control.halo,'love');assert.equal(result.segments.length,2);assert.deepEqual(result.tools,[]);
-  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
